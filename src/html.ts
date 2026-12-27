@@ -1,5 +1,6 @@
 import { parseHTML } from 'linkedom'
 import { httpAlternates } from './hreflang-links.js'
+import { type LinkContext, linkContext, linkRegion } from './link-context.js'
 import { type Finding, webUrl } from './model.js'
 import type { ResponseData } from './network.js'
 import { googleNoindex } from './robots-directives.js'
@@ -29,6 +30,8 @@ export type Page = {
   text?: string
   /** Extra evidence; present only when requested with keepExtras. */
   extras?: PageExtras
+  /** Where links sit and what surrounds them; only with keepLinkContext. */
+  linkContext?: LinkContext
 }
 export type PageExtras = {
   /** Parsed JSON-LD blocks (bounded); invalid blocks are omitted. */
@@ -42,7 +45,11 @@ export type PageExtras = {
 }
 export function inspectHtml(
   response: ResponseData,
-  options: { keepText?: boolean; keepExtras?: boolean } = {},
+  options: {
+    keepText?: boolean
+    keepExtras?: boolean
+    keepLinkContext?: boolean
+  } = {},
 ): Page {
   const { document } = parseHTML(response.body)
   const text = (value: string | null | undefined, max = 500) =>
@@ -73,9 +80,10 @@ export function inspectHtml(
     }
   }
   const links: Page['links'] = []
+  const regions: LinkContext['regions'] = []
   for (const a of collect('a[href]', 400)) {
     const url = absolute(a.getAttribute('href'))
-    if (url)
+    if (url) {
       links.push({
         url,
         text: text(a.textContent, 120),
@@ -84,6 +92,8 @@ export function inspectHtml(
           .split(/\s+/)
           .includes('nofollow'),
       })
+      if (options.keepLinkContext) regions.push(linkRegion(a))
+    }
   }
   const declarations = collect('link[rel~="canonical" i]', 10)
   const canonicals = declarations
@@ -262,6 +272,9 @@ export function inspectHtml(
     findings: [],
     ...(options.keepText ? { text: body } : {}),
     ...(extras ? { extras } : {}),
+    ...(options.keepLinkContext
+      ? { linkContext: linkContext(document.querySelector('body'), regions) }
+      : {}),
   }
   const add = (
     code: string,

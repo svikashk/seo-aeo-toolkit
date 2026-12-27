@@ -281,16 +281,17 @@ I also tested the HubSpot reader on an authorized small cohort. The contact sear
 - [Business priorities, issue tracking and outcome measurement](docs/outcomes.md)
 - [Local edit approval, Markdown tickets, regression gates and CDN logs](docs/review.md)
 - [Disk-backed crawls, limits and a crash recovery test](docs/large-crawl.md)
+- [Plan internal links toward a money page](docs/link-tiers.md)
 
 ## Implemented reports
 
-149 reports. `Needs` lists what a report uses: `web` (public
+150 reports. `Needs` lists what a report uses: `web` (public
 HTTP fetches, no key), `google-search-console` / `google-analytics` (your Google
 identity), `bing-webmaster`, `dataforseo`, `ahrefs`, `llm`, `pagespeed` and `google-api-key` (your own provider
 keys), `hubspot` and `salesforce` (alternative read-only CRM inputs, both optional with an offline export), `snapshots` (local storage) and `local-file` (operator-approved file reads).
 `gwg-seo reports list` prints the same catalog as JSON.
 
-### Site and crawl (46)
+### Site and crawl (47)
 
 | ID | Needs | What it does |
 | --- | --- | --- |
@@ -324,6 +325,7 @@ keys), `hubspot` and `salesforce` (alternative read-only CRM inputs, both option
 | `site.link-check` | web | Verify every internal and external link and image target found in a crawl. Separates broken (404/410) from redirected, erroring, and blocked or unverifiable targets. |
 | `site.link-equity` | snapshots | Internal PageRank from a saved large crawl: the pages that collect the most internal link equity, high-equity pages with low value (noindex, errors, canonicalized, thin), and how your important URLs rank. |
 | `site.link-suggestions` | web | Suggest internal links (source page, target page, anchor text) from TF-IDF content similarity across a crawl, skipping pairs already linked. Optional Search Console demand boosts targets with impressions. |
+| `site.link-tiers` | web | Plan internal links toward your money pages. Sorts related pages into tiers by search demand, page value and topic match, then lists the missing body links up to each money page with anchor text and the passage to edit, and pages that send too many links down. Menu and footer links are counted apart. Search Console is optional. Optional audience filter uses query wording alone. |
 | `site.migration-check` | web, local-file, snapshots | Check a redirect map (old URL, new URL) against the live site: each old URL should 301 or 308 in one hop to its mapped page, which must answer 200, be indexable and self-canonical, and keep the old title topic. Flags wrong targets, chains, temporary redirects, broken or noindex targets, and pages from a saved pre-migration crawl missing from the map. The file and crawl are optional. |
 | `site.migration-plan` | snapshots | Propose a redirect map from old and new URL lists (or two saved crawls) by URL path and title similarity, with a confidence per pair and lists of old and new URLs left unmatched. A proposal only; nothing is applied. Saved crawls are optional. |
 | `site.pagespeed` | pagespeed | PageSpeed Insights lab metrics and Chrome UX Report field Core Web Vitals for up to 5 URLs, mobile and desktop. Optional PAGESPEED_API_KEY (falls back to GOOGLE_API_KEY). |
@@ -400,7 +402,7 @@ keys), `hubspot` and `salesforce` (alternative read-only CRM inputs, both option
 | `crm.ai-referral-pipeline` | hubspot, salesforce, google-search-console | Compare qualified contacts and attributed deal value by assistant and landing page using first-touch signals from HubSpot, Salesforce or an offline export. Check industry and lifecycle stage together. Search Console context is optional. |
 | `crm.organic-pipeline` | hubspot, salesforce, google-search-console | Compare CRM source and landing page cohorts from HubSpot, Salesforce or an offline export. Filter to organic search, count contacts meeting both industry and stage criteria, and compare qualified open pipeline with declines in Search Console clicks and average position. Each shared deal gets one credit. |
 | `issues.list` | snapshots | List issues in a project ledger, optionally filtered by status, with their evidence, change and history. |
-| `issues.next` | snapshots | Rank today’s fixes with a change, verification step, evidence, confidence, effort and an illustrative click range. Use one saved GA4 event or organic CRM measure, including qualified contacts in approved industries or pipeline on pages losing clicks and position. Count each landing page once and exclude overlapping deployments from learning. |
+| `issues.next` | snapshots | Rank today’s fixes with a change, verification step, evidence, confidence, effort and an illustrative click range. Use one saved GA4 event or organic CRM measure, including qualified contacts in approved industries or pipeline on pages losing clicks and position. Count each landing page once, compare the first task at half and standard commercial bonus and exclude overlapping deployments from learning. |
 | `issues.outcomes` | snapshots, google-search-console, web | Check shipped fixes after 7, 28, 56 and 90 days. Verify saved canonical paths and exact language pairs against a fresh completed crawl. Compare available Search Console windows with noise and year-over-year checks, optional controls and a selected organic GA4 event. |
 | `issues.sync` | web, snapshots | Maintain a local issue ledger with web, search and index checks. Import saved report batches with snapshots and sources set to an empty list. Imports open new issues only. Explicit rechecks can close or reopen them. |
 | `issues.update` | snapshots | Accept, dismiss (with a reason), reopen or mark an issue shipped (with date, note, optional commit URL and unchanged comparison pages). Dismissed issues stay dismissed across syncs. |

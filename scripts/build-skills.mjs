@@ -101,12 +101,13 @@ export const JOBS = {
     'Field data needs enough Chrome traffic. No data means unknown, and says nothing about whether the page is fast. Keep page and whole-site figures apart.',
   ],
   'internal-link-review': [
-    'Find orphan pages, buried pages and missing internal links. Use when someone asks how pages link to each other, which pages need more internal links, or where to link to a priority page.',
+    'Find orphan pages, buried pages and missing internal links, and plan link tiers toward a money page. Use when someone asks how pages link to each other, which pages need more internal links, or where to link to a priority page.',
     'Map the links that exist, then look at suggestions for the pages that matter to the business.',
     [
       ['Which pages are orphaned or too deep?', 'site.internal-links'],
       ['Where could we add a relevant link?', 'site.link-suggestions'],
       ['Which pages collect the most link weight?', 'site.link-equity'],
+      ['Which pages should link up to a money page?', 'site.link-tiers'],
     ],
     'Suggestions come from text similarity. Read the source paragraph before adding a link, and skip any that would not help a reader.',
   ],

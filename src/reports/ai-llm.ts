@@ -41,6 +41,7 @@ import {
   validateSampleSlots,
 } from './ai-research.js'
 import { answerReview, reviewField } from './ai-review.js'
+import { sourceReview } from './ai-source-review.js'
 import { disclosedTrace } from './query-trace.js'
 import { define, round } from './shared.js'
 
@@ -471,11 +472,17 @@ const scorecard = define({
     ...snapshotField,
     promptValues,
     review: reviewField,
+    sourceReview: z
+      .boolean()
+      .optional()
+      .describe(
+        'For a saved snapshot only, compare brand appearances in disclosed searches and same-answer citations of retrieved brand pages. Up to three pages per prompt and provider.',
+      ),
   }),
   run: async (input, ctx) => {
-    const { review, ...request } = input
+    const { review, sourceReview: inspectSources, ...request } = input
     if (
-      review &&
+      (review || inspectSources) &&
       (!input.snapshot ||
         Object.keys(request).some(
           (k) => !['snapshot', 'promptValues'].includes(k),
@@ -483,7 +490,7 @@ const scorecard = define({
     )
       throw new GwgError(
         'INVALID_INPUT',
-        'Review one saved snapshot offline. Supply snapshot, review and optional promptValues only.',
+        'Review one saved snapshot offline. Supply snapshot, review or sourceReview and optional promptValues only.',
       )
     const {
       raw,
@@ -572,6 +579,7 @@ const scorecard = define({
           ? { pageVerification: raw.pageVerification }
           : {}),
         scorecard: table,
+        ...(inspectSources ? { sourceReview: sourceReview(research) } : {}),
         ...(checked ? { review: checked } : {}),
         spread: shareOfVoiceSpread(
           research.answers,

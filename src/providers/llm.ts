@@ -1,4 +1,12 @@
-import { GwgError, webUrl } from '../model.js'
+import { GwgError } from '../model.js'
+import {
+  citationAddress,
+  cleanUrl,
+  isRedirectCitation,
+} from './citation-url.js'
+
+export { citationAddress, isRedirectCitation } from './citation-url.js'
+
 import { credential, providerJson } from './http.js'
 
 export type LlmProvider = 'openai' | 'anthropic' | 'perplexity' | 'gemini'
@@ -68,16 +76,6 @@ const MODEL_ENV: Record<LlmProvider, string> = {
 }
 /** Searches allowed per answer (OpenAI max_tool_calls, Anthropic max_uses). */
 export const MAX_SEARCHES_PER_ANSWER = 5
-
-/** Hosts that only redirect to the real source (Gemini grounding). */
-const REDIRECT_HOSTS = new Set(['vertexaisearch.cloud.google.com'])
-export function isRedirectCitation(url: string) {
-  try {
-    return REDIRECT_HOSTS.has(new URL(url).hostname.toLowerCase())
-  } catch {
-    return false
-  }
-}
 
 /** A source the provider reported. domain is set when the URL is a redirect. */
 export type Source = { url: string; title?: string; domain?: string }
@@ -162,14 +160,6 @@ function urlsIn(text: string) {
   const found = text.match(/https?:\/\/[^\s<>()"'`\]]+/g) ?? []
   return found.map((u) => u.replace(/[.,;:!?*_]+$/, ''))
 }
-function cleanUrl(value: unknown) {
-  if (typeof value !== 'string') return ''
-  try {
-    return webUrl(value)
-  } catch {
-    return ''
-  }
-}
 const str = (v: unknown, max = 300) =>
   typeof v === 'string' ? v.trim().slice(0, max) : ''
 const num = (v: unknown) =>
@@ -182,12 +172,6 @@ const rec = (v: unknown): Record<string, unknown> =>
 
 const DOMAIN =
   /^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/
-/** Compare full HTTP request addresses. The URL parser resolves default
- * ports and normalizes host case. Fragments do not reach the server. */
-export function citationAddress(url: string) {
-  return cleanUrl(url)
-}
-
 /** Collects sources and cited spans with de-duplication and caps. */
 class Evidence {
   truncated = false

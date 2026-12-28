@@ -177,7 +177,7 @@
   "ai.visibility-score": {
     "name": "AI share of voice score",
     "question": "How often do AI assistants mention and cite you versus competitors?",
-    "method": "Score a run whose prompts leave the brand name out, or the brand will look better than it is. Read mention rate, citation rate and position separately for each provider. State the number of answers behind every percentage.",
+    "method": "Score a run whose prompts leave the brand name out, or the brand will look better than it is. Read mention rate, citation rate and position separately for each provider. State the number of answers behind every percentage. For a saved search run, set sourceReview to true with the snapshot ID alone. Compare each page with citations in the same answer. Keep unknowns separate.",
     "deliver": "Show mention rate, citation rate and average position per provider.",
     "params": {
       "snapshot": "snapshot-example",
@@ -956,7 +956,7 @@
   "search.ai-features": {
     "name": "AI Overviews and AI Mode traffic",
     "question": "Which pages get clicks from Google AI Overviews and AI Mode, which are shown but rarely clicked, and which are declining?",
-    "method": "Inspect which Google AI feature data the selected property actually returns. Compare page clicks and impressions at the available granularity. Keep aggregated feature evidence separate from direct samples of assistant answers, GA4 referral sessions and individual citations.",
+    "method": "Inspect which Google AI feature data the selected property actually returns. Compare page clicks and impressions at the available granularity. Set compareWeb to true to split click changes across two periods. Check missing and inconsistent URLs before quoting the difference. Keep aggregated feature evidence separate from direct samples of assistant answers, GA4 referral sessions and individual citations.",
     "deliver": "List the pages earning AI clicks, the ones shown in AI answers but rarely clicked, and any declining, with what to check on each.",
     "params": {
       "site": "sc-domain:example.com"

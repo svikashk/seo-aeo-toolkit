@@ -67,6 +67,13 @@ lets it answer. Fixed rules decide each answer, and no model runs. The rules wer
 on labelled vendor sites; those labels were made with AI and still need a check by a
 person. No other report changes.
 
+0.10.0 adds optional views to two existing reports. With compareWeb enabled,
+search.ai-features compares click changes in Google AI features and the rest
+of Web for matching URLs. With sourceReview enabled, ai.visibility-score checks
+a local snapshot for brand names in disclosed queries and direct page citations
+in the same answers. Tests used saved Search Console exports and simulated
+provider responses. These views do not establish why a citation or click changed.
+
 1. Review the replacement's implementation, evidence limits, license, README,
    privacy policy, and packed files. Run a live Google account and property smoke
    test if Google reports will be part of the release promise. Automated tests

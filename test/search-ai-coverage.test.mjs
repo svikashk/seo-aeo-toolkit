@@ -562,3 +562,41 @@ test('a repeated primary Google AI page halts an export and repeated prior rows 
   assert.deepEqual(r.data.failedSources, ['Previous AI pages'])
   assert.equal(r.data.totals.aiClicksChangePct, null)
 })
+
+test('click split requires matched scopes, rejects impossible subsets, keeps measured zeros and ranks before limiting', () => {
+  const both = { ...periods, previousOverall: previous }
+  const extra = { previousOverall: [page(40, 450)], periods: both }
+  assert.equal(analyze().clickChanges, undefined)
+  for (const wrong of [
+    undefined,
+    current,
+    { ...previous, filters: 'desktop' },
+  ]) {
+    assert.equal(
+      analyze({ ...extra, periods: { ...both, previousOverall: wrong } })
+        .clickChanges,
+      null,
+    )
+  }
+  assert.equal(analyze({ ...extra, periods: undefined }).clickChanges, null)
+  const bad = analyze({
+    ...extra,
+    previousOverall: [page(9, 450)],
+  }).clickChanges
+  assert.equal(bad.inconsistent, 1)
+  assert.deepEqual(bad.pages, [])
+  const result = analyze({
+    ...extra,
+    limit: 1,
+    ai: [...rows.ai, page(0, 30, 'elsewhere')],
+    previousAi: [...rows.previousAi, page(20, 50, 'elsewhere')],
+    previousOverall: [...extra.previousOverall, page(35, 70, 'elsewhere')],
+  }).clickChanges
+  assert.equal(result.matched, 2)
+  assert.equal(result.pages.length, 1)
+  assert.deepEqual(result.pages[0].change, {
+    web: -20,
+    ai: -20,
+    remainingWeb: 0,
+  })
+})

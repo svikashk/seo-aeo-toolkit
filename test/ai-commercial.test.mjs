@@ -3,7 +3,12 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { describeReport, LocalStore, runReport } from '../dist/index.js'
+import {
+  describeReport,
+  LocalStore,
+  renderReport,
+  runReport,
+} from '../dist/index.js'
 
 const low = 'Explain project tracking.'
 const high = 'Compare project tracking vendors for procurement.'
@@ -289,4 +294,109 @@ test('verification cannot turn missing attribution or unobserved search into fal
   assert.equal(data.verification.checked, 0)
   assert.equal(data.samplingStats[0].samples, 2)
   assert.equal(data.samplingStats[0].brand.verifiedRate, null)
+})
+
+test('source review is offline, matches within one answer and counts disclosed wording separately', async (t) => {
+  const ctx = await context(t, [
+    response('Rival.', [rival, publisher, publisher]),
+    response('Acme.', [ours]),
+    response('Acme.', []),
+    response('Acme.', [rival]),
+    response('Acme.', [ours]),
+  ])
+  const first = await runReport(
+    'ai.visibility-score',
+    { ...base, samples: 5 },
+    ctx,
+  )
+  assert.equal(first.data.sourceReview, undefined)
+  const original = await ctx.store.read(first.data.savedSnapshot)
+  const [a, b, c, d, e] = original.data.answers
+  a.queryFanOut = ['Acme offline', 'acme.example price']
+  b.queryFanOut = null
+  c.queryFanOut = ['team tools']
+  d.queryFanOut = ['Rival']
+  e.incomplete = true
+  for (const answer of [a, b, c, d, e]) {
+    answer.evidence.retrievedSources = [{ url: ours }, { url: ours + '#intro' }]
+  }
+  d.evidence.citedSources.push({
+    url: 'https://vertexaisearch.cloud.google.com/redirect',
+    domain: 'acme.example',
+    spans: 1,
+  })
+  const snapshot = await ctx.store.save(original)
+  const r = await runReport(
+    'ai.visibility-score',
+    { snapshot, sourceReview: true },
+    { store: ctx.store, env: {}, fetch: assert.fail },
+  )
+  assert.equal(ctx.requests.length, 5)
+  const [g] = r.data.sourceReview.groups
+  assert.equal(g.promptScope, 'neutral')
+  assert.equal(g.planned, 5)
+  assert.equal(g.observed, 4)
+  assert.deepEqual(g.queries, { disclosed: 3, named: 1, limited: 0 })
+  assert.equal(g.distinctBrandPages, 1)
+  const [page] = g.pages
+  assert.equal(page.page, ours)
+  assert.equal(page.retrieved, 4)
+  assert.equal(page.cited, 1)
+  assert.equal(page.otherUrlsOnly, 1)
+  assert.equal(page.unknown, 2)
+  assert.deepEqual(page.samples, {
+    cited: [2],
+    otherUrlsOnly: [1],
+    unknown: [3, 4],
+  })
+  assert.deepEqual(page.otherHosts, [
+    { host: 'docs.rival.example', answers: 1 },
+    { host: 'reviews.example', answers: 1 },
+  ])
+  assert.match(renderReport(r, 'csv'), /otherUrlsOnly/)
+  assert.match(renderReport(r, 'markdown'), /Retrieved pages/)
+  assert.doesNotMatch(JSON.stringify(r.data.sourceReview), /Acme offline/)
+  await assert.rejects(
+    runReport('ai.visibility-score', { ...base, sourceReview: true }, ctx),
+    { code: 'INVALID_INPUT' },
+  )
+  assert.equal(ctx.requests.length, 5)
+})
+test('source review never combines prompts, query parameters, or generated and retrieved URLs', async (t) => {
+  const ctx = await context(t, [
+    response('Acme.', [ours]),
+    response('Rival.', [rival]),
+  ])
+  const r = await runReport(
+    'ai.visibility-score',
+    { ...base, prompts: [low, 'Compare Rival and Acme.'] },
+    ctx,
+  )
+  const original = await ctx.store.read(r.data.savedSnapshot)
+  const [a, b] = original.data.answers
+  a.evidence.retrievedSources = [
+    { url: ours + '?campaign=private' },
+    { url: ours + '?campaign=other' },
+  ]
+  b.evidence.generatedUrls = [ours]
+  b.queryFanOut = null
+  b.evidence.retrievedSources = []
+  const snapshot = await ctx.store.save(original)
+  const score = await runReport(
+    'ai.visibility-score',
+    { sourceReview: true, snapshot },
+    ctx,
+  )
+  const [first, second] = score.data.sourceReview.groups
+  assert.equal(first.distinctBrandPages, 2)
+  assert.deepEqual(
+    first.pages.map((p) => p.firstSeen.sourceIndex),
+    [0, 1],
+  )
+  assert.ok(first.pages.every((p) => p.otherUrlsOnly === 1 && p.cited === 0))
+  assert.doesNotMatch(JSON.stringify(first), /campaign=/)
+  assert.equal(second.promptScope, 'both')
+  assert.equal(second.queries.named, null)
+  assert.equal(second.distinctBrandPages, null)
+  assert.equal(second.pages.length, 0)
 })

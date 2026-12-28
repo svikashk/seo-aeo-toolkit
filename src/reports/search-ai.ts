@@ -40,6 +40,12 @@ export const reports = [
     schema: z.strictObject({
       site,
       ...window,
+      compareWeb: z
+        .boolean()
+        .optional()
+        .describe(
+          'Also read the previous Web window. Split each matched page’s click change into Google AI and remaining Web clicks.',
+        ),
       exportPages: z
         .boolean()
         .optional()
@@ -174,6 +180,15 @@ export const reports = [
             ),
           ])
         : [null, null, null]
+      const previousOverall =
+        input.compareWeb &&
+        previous &&
+        aiBefore?.rows.length &&
+        overall?.data.rows.length
+          ? await optional('Previous Web pages', () =>
+              searchConsole({ ...base, ...previous, dimensions: ['page'] }, g),
+            )
+          : null
       const toPages = (
         rows: { keys: string[]; clicks: number; impressions: number }[],
       ) =>
@@ -189,9 +204,22 @@ export const reports = [
           current: { ...current, ...scope },
           previous: previous ? { ...previous, ...scope } : null,
           overall: overall ? { ...current, ...scope } : null,
+          ...(input.compareWeb
+            ? {
+                previousOverall:
+                  previousOverall && previous
+                    ? { ...previous, ...scope }
+                    : null,
+              }
+            : {}),
         },
         previousAi: aiBefore ? toPages(aiBefore.rows) : null,
         overall: overall ? toPages(overall.data.rows) : null,
+        previousOverall: input.compareWeb
+          ? previousOverall
+            ? toPages(previousOverall.data.rows)
+            : null
+          : undefined,
         daily: daily
           ? daily.rows.map((d) => ({
               date: d.keys[0] ?? '',
@@ -203,6 +231,7 @@ export const reports = [
           ai: aiNow.truncated,
           previousAi: aiBefore?.truncated,
           overall: overall?.data.atRowLimit === true,
+          previousOverall: previousOverall?.data.atRowLimit === true,
         },
         minImpressions: input.minImpressions,
         limit: input.limit,
@@ -212,6 +241,13 @@ export const reports = [
         failedSources.push('Previous AI pages')
         reasons.push(
           'Previous AI pages omitted because the response repeated a page key. No prior counts or declines inferred.',
+        )
+      }
+      if (previousOverall?.data.excludedRows) {
+        options.previousOverall = null
+        failedSources.push('Previous Web pages')
+        reasons.push(
+          'Previous Web comparison omitted because of blank or repeated page keys.',
         )
       }
       if (overall?.data.excludedRows) {
@@ -234,7 +270,7 @@ export const reports = [
           )
         }
       }
-      for (const key of ['previousAi', 'overall'] as const) {
+      for (const key of ['previousAi', 'overall', 'previousOverall'] as const) {
         const data = options[key]
         if (!data) continue
         try {
@@ -242,7 +278,11 @@ export const reports = [
         } catch {
           options[key] = null
           const label =
-            key === 'previousAi' ? 'Previous AI pages' : 'Overall Web pages'
+            key === 'previousAi'
+              ? 'Previous AI pages'
+              : key === 'previousOverall'
+                ? 'Previous Web pages'
+                : 'Overall Web pages'
           failedSources.push(label)
           reasons.push(
             `${label} omitted because Google returned invalid page rows.`,
@@ -313,7 +353,8 @@ export const reports = [
             aiNow.requests +
             (aiBefore?.requests ?? 0) +
             (daily?.requests ?? 0) +
-            (overall?.data.requests ?? 0),
+            (overall?.data.requests ?? 0) +
+            (previousOverall?.data.requests ?? 0),
         },
         reasons,
         findings,
@@ -339,6 +380,7 @@ export const reports = [
             r.data.topPages,
             r.data.shownNotClicked,
             r.data.declining,
+            r.data.clickChanges?.pages ?? [],
             r.findings,
           ].sort((a, b) => b.length - a.length)
           const longest = lists[0]

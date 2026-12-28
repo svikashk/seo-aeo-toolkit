@@ -46,6 +46,33 @@ landing page and session source. Compare the exact dates, time zones and
 landing paths before investigating differences. A shared page cannot prove
 that a Google AI click produced an event.
 
+## Which clicks changed?
+
+```sh
+gwg-seo reports run search.ai-features --params '{"site":"sc-domain:shop.example","startDate":"2026-11-07","endDate":"2026-12-04","compareWeb":true}'
+```
+
+I tested a page where Web clicks went from 95 to 90. Google AI clicks fell
+from 12 to 3. The remaining Web clicks rose from 83 to 87. That gave me a
+five-click decline overall, made up of nine fewer AI clicks and four more
+elsewhere in Web. I would check whether Google showed the page in AI results
+less often before changing the title.
+
+`compareWeb` adds a previous Web page read when the comparison is available.
+In `clickChanges`, inspect `matched`, `missing` and `inconsistent` first.
+The report checks URLs in either AI window. It needs four matching page rows
+and skips a page if its AI clicks or impressions exceed the Web counts.
+A missing row stays unknown. Capped lists can hide other pages. The table
+sorts by absolute change in Web clicks before applying `limit`. A site total
+can move differently. Other Web results can still appear alongside AI answers.
+
+For local exports, give `analyzeAiFeatures` the four page lists
+`ai`, `previousAi`, `overall` and `previousOverall`. Supply the corresponding
+periods under `periods.current`, `previous`, `overall` and `previousOverall`
+with matching dates, property, Web type and filters. Use one row per page
+per export. With `exportPages` enabled the CSV keeps the original page
+evidence format. Read `clickChanges` in JSON for the split.
+
 ## Three worked examples
 
 These examples use synthetic rows in `test/search-ai.test.mjs` and

@@ -13,7 +13,7 @@ Access it can use: AI provider key, paid; local saved data.
 
 ## Before you run it
 
-Score a run whose prompts leave the brand name out, or the brand will look better than it is. Read mention rate, citation rate and position separately for each provider. State the number of answers behind every percentage.
+Score a run whose prompts leave the brand name out, or the brand will look better than it is. Read mention rate, citation rate and position separately for each provider. State the number of answers behind every percentage. For a saved search run, set sourceReview to true with the snapshot ID alone. Compare each page with citations in the same answer. Keep unknowns separate.
 
 ## Inputs
 
@@ -28,7 +28,7 @@ Score a run whose prompts leave the brand name out, or the brand will look bette
 | `models` | no | A group of fields. See `describe`. |
 | `mode` | no | search enables each provider’s web search. model-only disables search and excludes Perplexity. If omitted, only Gemini and Perplexity have search enabled, as in 0.5. One of: search, model-only. |
 
-`describe` lists 9 more optional inputs.
+`describe` lists 10 more optional inputs.
 
 ## Run it
 

@@ -1,4 +1,5 @@
-import { parseHTML } from 'linkedom'
+import { parseDocument } from '../document.js'
+import { namesIn, OTHER_PEOPLE, textLines } from './ai-html.js'
 import { validateJsonLd } from './deep-site-schema.js'
 
 /*
@@ -38,8 +39,12 @@ const CURRENCY: Record<string, string> = {
 const PRICE =
   /(USD|EUR|GBP|INR|JPY|CAD|AUD|[$€£¥₹])\s?((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?)(?!\d|[.,]\d)/
 
+/** Text in an author box that is a label or a date and not somebody's name. */
+const NO_NAME =
+  /\b(?:about|articles?|follow|meet|posts?|published|read|reviewed|share|updated)\b|\b(?:19|20)\d{2}\b|^(?:written\s+)?by$/i
+
 export function suggestStructuredData(html: string, pageUrl: string) {
-  const { document } = parseHTML(html)
+  const { document } = parseDocument(html)
   const page = new URL(pageUrl)
   const clean = (v: string | null | undefined, max = 300) =>
     (v ?? '').replace(/\s+/g, ' ').trim().slice(0, max)
@@ -231,19 +236,37 @@ export function suggestStructuredData(html: string, pageUrl: string) {
   // Article: an <article> or dated byline with an H1.
   const article = q('article')[0]
   const scope = article ?? document.body ?? document.documentElement
-  const author = Array.from(
+  const bylines = Array.from(
     scope.querySelectorAll(
       '[rel~="author"], [itemprop="author"], [class*="author" i], [class*="byline" i]',
     ),
   )
     .filter(visible)
-    .map((e) => ({
-      el: e as Element,
-      text: clean(e.textContent, 120).replace(/^(by|written by)\s+/i, ''),
+    .map((e) => e as Element)
+    // A customer's quote and a comment name somebody else.
+    .filter((e) => {
+      const box = e.closest(OTHER_PEOPLE)
+      return !box || box.contains(scope) || !!box.querySelector('h1')
+    })
+    .map((el) => ({
+      el,
+      // Without a full name: the first line that is no label and no date.
+      text:
+        [...textLines(el)]
+          .filter((line) => !NO_NAME.test(line.trim()))
+          .map((line) => clean(line, 120).replace(/^(by|written by)\s+/i, ''))
+          .find(Boolean) ?? '',
+      length: clean(el.textContent, 120).length,
     }))
-    .find((a) => a.text && a.text.length <= 80)
+    .filter((a) => a.length > 0 && a.length <= 80)
+  // "About the author" and "Last updated May 2, 2026" sit in the same boxes,
+  // so a box with a name in it comes first.
+  const author =
+    bylines.find((a) => namesIn(a.el).length) ?? bylines.find((a) => a.text)
+  // <time> also marks opening hours and durations. Only a value with a year can
+  // be the day a page was published.
   const times = Array.from(scope.querySelectorAll('time[datetime]')).filter(
-    visible,
+    (e) => /\b[12]\d{3}\b/.test(e.getAttribute('datetime') ?? '') && visible(e),
   ) as Element[]
   // The element's own itemprop/class wins; the text just before it is a fallback.
   const own = (e: Element) =>
@@ -267,11 +290,16 @@ export function suggestStructuredData(html: string, pageUrl: string) {
         author.el.getAttribute('href') ??
           author.el.querySelector('a')?.getAttribute('href'),
       )
-      json.author = {
+      // A job title shown beside the name is not part of it.
+      const names = namesIn(author.el)
+      const people = (names.length ? names : [author.text]).map((name) => ({
         '@type': 'Person',
-        name: author.text,
-        ...(href ? { url: href } : {}),
-      }
+        name,
+      }))
+      json.author =
+        people.length > 1
+          ? people
+          : { ...people[0], ...(href ? { url: href } : {}) }
       sources.author = 'visible byline element'
     }
     if (published) {

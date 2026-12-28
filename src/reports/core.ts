@@ -2,6 +2,7 @@ import { z } from 'zod'
 import {
   auditPage,
   crawlSite,
+  fitCrawl,
   inspectRobots,
   inspectSitemap,
 } from '../crawl.js'
@@ -51,7 +52,8 @@ export const reports = [
         .optional()
         .describe('Also queue URLs from sitemaps declared in robots.txt'),
     }),
-    run: (input, ctx) => crawlSite({ ...input, ...ctx.network }),
+    run: async (input, ctx) =>
+      fitCrawl(await crawlSite({ ...input, ...ctx.network })),
   }),
   define({
     id: 'site.robots',

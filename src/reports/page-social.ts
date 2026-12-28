@@ -1,5 +1,5 @@
-import { parseHTML } from 'linkedom'
 import { CrawlSession } from '../crawl.js'
+import { parseDocument } from '../document.js'
 import { type Finding, failure, report, webUrl } from '../model.js'
 import { Network } from '../network.js'
 import { fetchHtmlPage } from './page-meta.js'
@@ -133,7 +133,7 @@ export const OG_RECOMMENDED = [
 
 /** Collect Open Graph and X card tags and resolve the values X falls back to. */
 export function extractSocialTags(html: string, pageUrl: string) {
-  const { document } = parseHTML(html)
+  const { document } = parseDocument(html)
   const og: Record<string, string[]> = {}
   const twitter: Record<string, string> = {}
   for (const m of Array.from(document.querySelectorAll('meta')).slice(0, 500)) {

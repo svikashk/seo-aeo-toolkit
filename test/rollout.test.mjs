@@ -212,6 +212,69 @@ test('ranking calendar validates chronology within one Pacific day and finds a v
     /Conflicting/,
   )
 })
+test('an update that Google announced weeks ahead starts on its release day, and stays out until it has ended', () => {
+  const announced = {
+    ...incident(
+      'december',
+      '2026-11-24T15:02:00+00:00',
+      '2026-12-18T10:10:00+00:00',
+    ),
+    external_desc: 'December 2026 core update',
+    updates: [
+      { text: 'The rollout was complete as of December 18, 2026.' },
+      {
+        text: 'Released the December 2026 core update on December 2, 2026. The rollout may take up to 3 weeks to complete.',
+      },
+      {
+        text: 'Preannounced the December 2026 core update, which focuses on multiple improvements. This update is scheduled to be released in December 2026.',
+      },
+    ],
+  }
+  const later = new Date('2026-12-28T12:00:00Z')
+  const planned = {
+    ...announced,
+    id: 'january',
+    end: null,
+    external_desc: 'January 2027 core update',
+    updates: [
+      {
+        text: 'Preannounced the January 2027 core update. This update is scheduled to be released in January 2027.',
+      },
+    ],
+  }
+  assert.deepEqual(
+    completedRankingEvents([planned, announced], later).map((e) => [
+      e.name,
+      e.start,
+      e.end,
+    ]),
+    [['December 2026 core update', '2026-12-02', '2026-12-18']],
+  )
+  // Finished, but nobody wrote down the release day: there is no first day to use.
+  assert.deepEqual(
+    completedRankingEvents(
+      [{ ...announced, updates: [announced.updates[0], announced.updates[2]] }],
+      later,
+    ),
+    [],
+  )
+  // A release day before the announcement can't be right.
+  assert.deepEqual(
+    completedRankingEvents(
+      [
+        {
+          ...announced,
+          updates: [
+            { text: 'Released the update on November 2, 2026.' },
+            announced.updates[2],
+          ],
+        },
+      ],
+      later,
+    ),
+    [],
+  )
+})
 function google() {
   return {
     accessToken: 'mock',

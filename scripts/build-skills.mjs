@@ -135,6 +135,7 @@ export const JOBS = {
       ['Who answers this question better?', 'ai.answer-compare'],
       ['Which searches does this page fail to cover?', 'ai.query-coverage'],
       ['Does the site say clearly who we are?', 'ai.entity-signals'],
+      ['What can a buyer’s AI agent learn about us?', 'ai.buyer-test'],
       ['Does Google’s Knowledge Graph know the brand?', 'ai.entity-graph'],
       ['Which questions belong in an FAQ?', 'search.faq-brief'],
       ['Which buyer prompts should we test?', 'search.prompt-drafts'],

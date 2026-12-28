@@ -61,6 +61,12 @@ verified against fixtures only. `site.slow-causes` names the scripts, tags, imag
 videos that slow a page down. It was checked with live PageSpeed answers and a real
 browser, and its optional browser test needs Playwright.
 
+0.9.0 was prepared on 2026-12-28. It adds `ai.buyer-test`, 152 reports in total. The
+report asks eight questions a software buyer's AI agent would ask and shows what a site
+lets it answer. Fixed rules decide each answer, and no model runs. The rules were graded
+on labelled vendor sites; those labels were made with AI and still need a check by a
+person. No other report changes.
+
 1. Review the replacement's implementation, evidence limits, license, README,
    privacy policy, and packed files. Run a live Google account and property smoke
    test if Google reports will be part of the release promise. Automated tests

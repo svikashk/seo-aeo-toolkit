@@ -27,6 +27,15 @@
       "file": "./bing-ai-performance.csv"
     }
   },
+  "ai.buyer-test": {
+    "name": "What a buyer’s AI agent can learn",
+    "question": "What can a buyer’s AI agent find out about our software from our website?",
+    "method": "Use it on a B2B software site. Start with the homepage address. If the wrong pricing page is found, pass the right one in pricingUrl. Read the excerpt and address behind every answer before repeating it. Report not-found as unknown, never as missing. Offer render only when Playwright is installed. The report uses fixed English rules, and no AI model runs.",
+    "deliver": "List the eight buyer questions with what the site answers, the exact excerpt and its address. Put wrong or conflicting prices first, then questions the site leaves open, each with the page to edit.",
+    "params": {
+      "url": "https://www.example.com/"
+    }
+  },
   "ai.citation-readiness": {
     "name": "AI citation readiness",
     "question": "How quotable are your pages for AI answers, passage by passage?",

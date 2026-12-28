@@ -1,5 +1,6 @@
 import { GwgError, report } from '../model.js'
 import { issues as aeo } from './aeo-issues.js'
+import { issues as buyer } from './buyer-issues.js'
 import { issues as crawl } from './crawl-issues.js'
 import { issues as decision } from './decision-issues.js'
 import { issues as deepOffsite } from './deep-offsite-issues.js'
@@ -765,6 +766,7 @@ export const ISSUES: Entry[] = [
   ...deepOffsite,
   ...deepRender,
   ...aeo,
+  ...buyer,
   ...googleKey,
 ].sort((a, b) => a.code.localeCompare(b.code))
 

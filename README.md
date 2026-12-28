@@ -91,7 +91,7 @@ you. [PRIVACY.md](PRIVACY.md#update-check) has the details.
 
 ## Build from source
 
-For the 0.8.0 source version described below, build from this repository:
+For the 0.9.0 source version described below, build from this repository:
 
 ```sh
 npm ci
@@ -103,7 +103,7 @@ npm pack
 Install the resulting archive in another project:
 
 ```sh
-npm install /absolute/path/to/getwickedgrowth-seo-0.8.0.tgz
+npm install /absolute/path/to/getwickedgrowth-seo-0.9.0.tgz
 npx --no-install gwg-seo --help
 npx --no-install gwg-seo audit https://www.example.com/
 ```
@@ -277,6 +277,7 @@ I also tested the HubSpot reader on an authorized small cohort. The contact sear
 - [Search segmentation, traffic diagnostics, forecasts and conversion weighting](docs/search-analysis.md)
 - [Competitive research, provider choices and cost previews](docs/competitive-research.md)
 - [Scenario comparison and break-even planning](docs/investment.md)
+- [Agent buyer test: questions, statuses and limits](docs/buyer-test.md)
 - [HubSpot, Salesforce and offline CRM attribution](docs/crm.md)
 - [Business priorities, issue tracking and outcome measurement](docs/outcomes.md)
 - [Local edit approval, Markdown tickets, regression gates and CDN logs](docs/review.md)
@@ -286,7 +287,7 @@ I also tested the HubSpot reader on an authorized small cohort. The contact sear
 
 ## Implemented reports
 
-151 reports. `Needs` lists what a report uses: `web` (public
+152 reports. `Needs` lists what a report uses: `web` (public
 HTTP fetches, no key), `google-search-console` / `google-analytics` (your Google
 identity), `bing-webmaster`, `dataforseo`, `ahrefs`, `llm`, `pagespeed` and `google-api-key` (your own provider
 keys), `hubspot` and `salesforce` (alternative read-only CRM inputs, both optional with an offline export), `snapshots` (local storage) and `local-file` (operator-approved file reads).
@@ -418,13 +419,14 @@ keys), `hubspot` and `salesforce` (alternative read-only CRM inputs, both option
 | `reporting.share-of-voice` | snapshots | Weekly share-of-voice trend per topic group, combining saved rank snapshots (search.rank-tracking, keywords.live-rank), saved AI mention runs, and optionally Search Console clicks. Uses whichever sources are saved and names the missing ones. The score formula is in the output. |
 | `reporting.summary` | google-search-console | A plain-language summary of the overview (totals, change, biggest movers) written from the numbers by fixed rules. No model is called. Optional audience filter uses query wording alone. |
 
-### AI visibility (18)
+### AI visibility (19)
 
 | ID | Needs | What it does |
 | --- | --- | --- |
 | `ai.answer-compare` | web | Head-to-head answer-engine comparison of your page against up to 3 competitor pages for one question: word count, answer-first opening, question headings, schema types, freshness, author, outbound citations, lists and tables, internal links and citation-readiness score, as a side-by-side matrix with the gaps where competitors pass and you do not. |
 | `ai.answerability` | web | Assess whether up to 5 pages are easy to quote as answers: question-style headings with direct answers, lists and tables, FAQ/HowTo schema, author and dates, outbound citations, and entity schema. |
 | `ai.bing-citations` | local-file | Analyze a local Bing Webmaster Tools AI Performance CSV. Review citations by page, date and grounding query, check row quality and compare complete weeks by URL. A combined export cannot isolate Copilot or prove visits. |
+| `ai.buyer-test` | web | Test what a buyer’s AI agent can learn from a B2B software site: what it is, price, plan limits, free trial, integrations, security, docs and how to reach sales. Each answer has a status, URL, excerpt and rule. Flags prices that disagree across the page, JSON-LD, Markdown and llms.txt. No language model and no form submissions. Optional Playwright rendering. |
 | `ai.citation-readiness` | web | Score up to 10 pages 0-100 on how quotable they are for AI answers (direct answer after the H1, question headings, specific numbers, named sources, visible author and date, short paragraphs, lists or tables, a definition sentence), with evidence per check, up to 3 highest-weight missed checks, and up to 5 passages selected by editorial rules. Unlike the page-signal answerability check, this works at passage level. |
 | `ai.citations` | llm, snapshots | Compare saved AI citations by host and path across prompts and providers. Check an exact targetPage against verified destinations and keep optional GA4 referral counts separate from product credit. Fresh sampling requires allowPaid: true. |
 | `ai.competitor-gaps` | llm, snapshots | From an ai.prompt-run run (new or saved), list prompts where competitors are mentioned or cited but the brand is not, with cited sources to review. Supply promptValues for business priorities and separate mention and citation gaps. |

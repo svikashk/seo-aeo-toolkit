@@ -16,6 +16,7 @@ Ask for one buyer question and the page that should answer it. Quote the current
 | Who answers this question better? | `ai.answer-compare` | public web |
 | Which searches does this page fail to cover? | `ai.query-coverage` | public web; Search Console |
 | Does the site say clearly who we are? | `ai.entity-signals` | public web |
+| What can a buyer’s AI agent learn about us? | `ai.buyer-test` | public web |
 | Does Google’s Knowledge Graph know the brand? | `ai.entity-graph` | Google API key |
 | Which questions belong in an FAQ? | `search.faq-brief` | Search Console |
 | Which buyer prompts should we test? | `search.prompt-drafts` | Search Console |

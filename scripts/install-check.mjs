@@ -103,7 +103,7 @@ try {
   const names = packed.files.map((f) => f.path)
   for (const path of names)
     assert(
-      /^(dist\/|docs\/(?:[a-z0-9-]+\.md|(?:large-crawl-benchmark|benchmark-results|captured-answers|rollout-sample)\.json)$|skills\/gwg-seo\/SKILL\.md$|package\.json$|README\.md$|PRIVACY\.md$|RELEASING\.md$|LICENSE$)/.test(
+      /^(dist\/|docs\/(?:[a-z0-9-]+\.md|(?:large-crawl-benchmark|benchmark-results|captured-answers|rollout-sample)\.json)$|skills\/[a-z-]+\/SKILL\.md$|package\.json$|README\.md$|PRIVACY\.md$|RELEASING\.md$|LICENSE$)/.test(
         path,
       ),
       `Unexpected package file: ${path}`,
@@ -119,7 +119,7 @@ try {
     'docs/report-exports.md',
     'docs/captured-answers.json',
     'docs/rollout-sample.json',
-    'skills/gwg-seo/SKILL.md',
+    'skills/seo-aeo-toolkit/SKILL.md',
     'LICENSE',
     'README.md',
     'PRIVACY.md',
@@ -267,7 +267,7 @@ try {
   )
   // Traverse the installed skill, including links between guides, outside
   // the source checkout. Only read package-local Markdown filenames.
-  const skillDir = join(temp, 'agent-skills', 'gwg-seo')
+  const skillDir = join(temp, 'agent-skills', 'seo-aeo-toolkit')
   const skillText = await readFile(join(skillDir, 'SKILL.md'), 'utf8')
   const guides = new Set(
     Array.from(
@@ -353,7 +353,7 @@ try {
     )
     assert.equal(status.data.mode, 'local')
     assert.equal(status.data.setup.project, 'missing')
-    assert.match(skillText, /gwg-seo:\/\/help\/implementation/)
+    assert.doesNotMatch(skillText, /work-with-me|help\/implementation/)
     const reply = await client.callTool({
       name: 'seo_reports',
       arguments: { view: 'brief', query: 'GA4 analytics.conversions' },

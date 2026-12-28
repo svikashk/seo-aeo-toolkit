@@ -22,6 +22,7 @@ import {
 } from './implementation-help.js'
 import { importSearchCsv } from './import.js'
 import { installSkill, mcpConfig, packageVersion } from './install.js'
+import { lightLine } from './light-line.js'
 import { serveMcp } from './mcp.js'
 import { encoded, failure, GwgError, type Report, webUrl } from './model.js'
 import { today } from './priority-setup.js'
@@ -41,9 +42,15 @@ import {
 } from './review.js'
 import { installSchedule, runScheduledJob, scheduleFiles } from './schedule.js'
 import { compareReports, LocalStore } from './store.js'
-import { recordRun, setTelemetry, telemetryStatus } from './telemetry.js'
+import {
+  isCodingAgent,
+  recordRun,
+  setTelemetry,
+  telemetryStatus,
+} from './telemetry.js'
+import { updateInstalled, watchForUpdate } from './update.js'
 
-const help = `GWG SEO: local website audits and search reports
+const help = `GWG SEO: SEO and AI search toolkit for you and your AI agent
 
   gwg-seo start                         Interactive page audit
   gwg-seo audit <url>                   Inspect one page
@@ -72,6 +79,7 @@ const help = `GWG SEO: local website audits and search reports
   gwg-seo schedule run --project <name> --job weekly|daily
   gwg-seo doctor                       Inspect local setup without a network call
   gwg-seo telemetry status|on|off      Anonymous usage counts (on by default)
+  gwg-seo update                       Install the newest version and refresh the skill
 
 Report options:
   --project <name>  --params <json>  --url <url>
@@ -89,11 +97,18 @@ Report options:
 Reports are JSON by default. Errors are JSON on stderr with a nonzero exit.
 --save stores a local snapshot. Output files are created without overwriting.
 Google calls need configured credentials. Website audits need none.
-GWG_SEO_TIPS=0 hides occasional implementation tips in interactive terminals.
-Report runs except setup.status send anonymous usage counts (report ID, version, OS, outcome),
-never URLs, keywords, or output. Disable: gwg-seo telemetry off,
+GWG_SEO_TIPS=0 hides occasional implementation tips in interactive terminals, and the light
+line after a clean link check.
+Reports you run in a terminal, except setup.status, send anonymous usage counts (report ID,
+version, OS, outcome), never URLs, keywords, or output. Runs by coding agents, mcp serve,
+scripts and CI send nothing. Disable: gwg-seo telemetry off,
 GWG_SEO_TELEMETRY=0, or DO_NOT_TRACK=1.
+At most once a day, after a report that used the network, gwg-seo asks npm whether a newer
+version exists and says so on stderr. It sends nothing about you or the site.
+GWG_SEO_UPDATE_CHECK=0 turns that off.
 `
+/** Kept for the error JSON when a report fails, which a newer release may fix. */
+let newerRelease: string | undefined
 async function main() {
   const {
     values: flags,
@@ -431,6 +446,7 @@ async function main() {
     for (const [key, value] of Object.entries(supplied))
       if (value !== undefined) params[key] = value
     const started = performance.now()
+    const afterRun = watchForUpdate(store)
     let result: Report
     try {
       result = await runReport(id, params, {
@@ -440,11 +456,24 @@ async function main() {
         allowFiles: true,
       })
     } catch (error) {
+      const notice = afterRun()
       await usage(id, false, started, error)
+      newerRelease = await notice
       throw error
     }
+    const notice = afterRun()
+    const say = async () => {
+      const line = await notice
+      if (line) process.stderr.write(`${line}\n`)
+    }
+    // Agents cut long output at the end. In a terminal the end stays in view.
+    const agent = isCodingAgent(process.env)
+    if (agent) await say()
     await emit(result, true)
+    const light = lightLine(result)
+    if (light) process.stderr.write(`${light}\n`)
     await usage(id, true, started)
+    if (!agent) await say()
   }
   async function usage(
     id: string,
@@ -455,7 +484,6 @@ async function main() {
     if (id === 'setup.status') return
     await recordRun(store, {
       report: id,
-      surface: 'cli',
       version: await packageVersion(),
       ok,
       error,
@@ -871,7 +899,6 @@ async function main() {
       return
     }
     if (action === 'serve') {
-      const version = await packageVersion()
       await serveMcp(
         {
           network: { allowPrivate: flags['allow-private'] },
@@ -880,13 +907,8 @@ async function main() {
           allowFiles: flags['allow-files'] === true,
         },
         {
-          onRun: (run) =>
-            void recordRun(
-              store,
-              { ...run, surface: 'mcp', version },
-              // stdout carries the MCP protocol; the notice goes to stderr.
-              { stderr: (text) => process.stderr.write(text) },
-            ),
+          watchForUpdate: () =>
+            watchForUpdate(store, { reader: 'agent', restart: true }),
         },
       )
       return
@@ -911,6 +933,13 @@ async function main() {
       await emit(await setTelemetry(store, action === 'on'))
       return
     }
+  }
+  if (command === 'update') {
+    exact(1)
+    const result = await updateInstalled()
+    await emit(result)
+    if (result.skill.status === 'failed') process.exitCode = 1
+    return
   }
   if (command === 'schedule') {
     const project = requireValue(flags.project, '--project')
@@ -999,6 +1028,8 @@ async function main() {
   throw new GwgError('COMMAND_UNKNOWN', 'Unknown command. Run gwg-seo --help.')
 }
 main().catch((error) => {
-  process.stderr.write(`${encoded({ error: failure(error) })}\n`)
+  process.stderr.write(
+    `${encoded({ error: failure(error), ...(newerRelease ? { update: newerRelease } : {}) })}\n`,
+  )
   process.exitCode = 1
 })

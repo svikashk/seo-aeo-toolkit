@@ -90,9 +90,14 @@ export function webUrl(input: string, base?: string): string {
   u.hash = ''
   return u.href
 }
+const MAX_REPORT_BYTES = 2_000_000
+const asText = (value: unknown) => JSON.stringify(value, null, 2)
+/** Whether a report is small enough to be returned. */
+export const fits = (value: unknown) =>
+  Buffer.byteLength(asText(value)) <= MAX_REPORT_BYTES
 export function encoded(value: unknown): string {
-  const text = JSON.stringify(value, null, 2)
-  if (Buffer.byteLength(text) > 2_000_000)
+  const text = asText(value)
+  if (Buffer.byteLength(text) > MAX_REPORT_BYTES)
     throw new GwgError(
       'OUTPUT_LIMIT',
       'Report exceeds 2 MB. Request a smaller page or row limit.',

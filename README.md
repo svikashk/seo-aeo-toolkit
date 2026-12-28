@@ -1,10 +1,23 @@
 # GWG SEO
 
-Local website audits and search reports for the terminal, Node.js applications,
-and agents with an MCP client. Reports separate observations from recommendations
+Open source SEO and AI search toolkit for your AI agent: research keywords, track rankings and backlinks, fix pages, and tie the work to pipeline. It runs
+in the terminal, in Node.js applications and in any agent with an MCP client.
+Keyword, backlink, live rank and AI model data comes from your own provider
+accounts, after you approve the cost. Reports separate observations from recommendations
 and include the limits of the acquired evidence.
 
 Requires Node.js 22.19 or newer. Public HTML audits need no account or API key.
+
+To use it from Claude Code, Codex, Grok Build or another agent, add the skill:
+
+```sh
+npx skills add svikashk/seo-aeo-toolkit --skill seo-aeo-toolkit
+```
+
+The installer asks which agents should get it. Then ask your agent an SEO question.
+The skill picks the report. If GWG SEO is not installed, your agent asks first and
+then runs it with `npx`.
+To use GWG SEO as a command, a library or an MCP server, see [Install](#install).
 
 For command examples and output formats, see the [CLI guide](https://www.getwickedgrowth.com/seo/cli/).
 To check a site in your browser, open the [SEO tools directory](https://www.getwickedgrowth.com/seo/tools/).
@@ -41,7 +54,7 @@ out of process arguments and shell history. It does not authorize sharing the ou
 
 ## Install
 
-Install the latest published npm release in the project where you want to use the CLI, library, or MCP server. Check the installed version before following a version-specific example. The [installation guide](https://www.getwickedgrowth.com/seo/installation/) covers the public package. The examples below target version 0.7.0.
+Install the latest published npm release in the project where you want to use the CLI, library, or MCP server. Check the installed version before following a version-specific example. The [installation guide](https://www.getwickedgrowth.com/seo/installation/) covers the public package. The examples below target version 0.7.3.
 
 ```sh
 npm install @getwickedgrowth/seo@latest
@@ -59,9 +72,26 @@ The package supplies one command, `gwg-seo`. If another package owns that name,
 use the project-local installation. Do not force an overwrite. Nothing in the
 package automatically edits your agent configuration or installs a global link.
 
+## Update
+
+```sh
+gwg-seo update
+```
+
+This installs the newest release over a global copy. It also refreshes the
+`seo-aeo-toolkit` skill if you added it with `npx skills add --global`. For a
+project copy, run `npm install @getwickedgrowth/seo@latest` in that project. With
+npx, use `npx @getwickedgrowth/seo@latest`.
+
+From version 0.7.3, `gwg-seo` tells you when a newer release exists, at most once
+a day. It asks npm after a report that used the network, sends nothing about you
+or the site, and never updates anything by itself. Set `GWG_SEO_UPDATE_CHECK=0`
+to turn it off. When a coding agent runs the report, the line asks the agent to tell
+you. [PRIVACY.md](PRIVACY.md#update-check) has the details.
+
 ## Build from source
 
-For the 0.7.0 source version described below, build from this repository:
+For the 0.9.0 source version described below, build from this repository:
 
 ```sh
 npm ci
@@ -73,7 +103,7 @@ npm pack
 Install the resulting archive in another project:
 
 ```sh
-npm install /absolute/path/to/getwickedgrowth-seo-0.7.0.tgz
+npm install /absolute/path/to/getwickedgrowth-seo-0.9.0.tgz
 npx --no-install gwg-seo --help
 npx --no-install gwg-seo audit https://www.example.com/
 ```
@@ -252,16 +282,18 @@ I also tested the HubSpot reader on an authorized small cohort. The contact sear
 - [Business priorities, issue tracking and outcome measurement](docs/outcomes.md)
 - [Local edit approval, Markdown tickets, regression gates and CDN logs](docs/review.md)
 - [Disk-backed crawls, limits and a crash recovery test](docs/large-crawl.md)
+- [Plan internal links toward a money page](docs/link-tiers.md)
+- [Find the scripts and images that slow a page down](docs/slow-causes.md)
 
 ## Implemented reports
 
-150 reports. `Needs` lists what a report uses: `web` (public
+152 reports. `Needs` lists what a report uses: `web` (public
 HTTP fetches, no key), `google-search-console` / `google-analytics` (your Google
 identity), `bing-webmaster`, `dataforseo`, `ahrefs`, `llm`, `pagespeed` and `google-api-key` (your own provider
 keys), `hubspot` and `salesforce` (alternative read-only CRM inputs, both optional with an offline export), `snapshots` (local storage) and `local-file` (operator-approved file reads).
 `gwg-seo reports list` prints the same catalog as JSON.
 
-### Site and crawl (46)
+### Site and crawl (48)
 
 | ID | Needs | What it does |
 | --- | --- | --- |
@@ -295,6 +327,7 @@ keys), `hubspot` and `salesforce` (alternative read-only CRM inputs, both option
 | `site.link-check` | web | Verify every internal and external link and image target found in a crawl. Separates broken (404/410) from redirected, erroring, and blocked or unverifiable targets. |
 | `site.link-equity` | snapshots | Internal PageRank from a saved large crawl: the pages that collect the most internal link equity, high-equity pages with low value (noindex, errors, canonicalized, thin), and how your important URLs rank. |
 | `site.link-suggestions` | web | Suggest internal links (source page, target page, anchor text) from TF-IDF content similarity across a crawl, skipping pairs already linked. Optional Search Console demand boosts targets with impressions. |
+| `site.link-tiers` | web | Plan internal links toward your money pages. Sorts related pages into tiers by search demand, page value and topic match, then lists the missing body links up to each money page with anchor text and the passage to edit, and pages that send too many links down. Menu and footer links are counted apart. Search Console is optional. Optional audience filter uses query wording alone. |
 | `site.migration-check` | web, local-file, snapshots | Check a redirect map (old URL, new URL) against the live site: each old URL should 301 or 308 in one hop to its mapped page, which must answer 200, be indexable and self-canonical, and keep the old title topic. Flags wrong targets, chains, temporary redirects, broken or noindex targets, and pages from a saved pre-migration crawl missing from the map. The file and crawl are optional. |
 | `site.migration-plan` | snapshots | Propose a redirect map from old and new URL lists (or two saved crawls) by URL path and title similarity, with a confidence per pair and lists of old and new URLs left unmatched. A proposal only; nothing is applied. Saved crawls are optional. |
 | `site.pagespeed` | pagespeed | PageSpeed Insights lab metrics and Chrome UX Report field Core Web Vitals for up to 5 URLs, mobile and desktop. Optional PAGESPEED_API_KEY (falls back to GOOGLE_API_KEY). |
@@ -308,6 +341,7 @@ keys), `hubspot` and `salesforce` (alternative read-only CRM inputs, both option
 | `site.seo-audit` | web | A scored SEO audit of a site from one URL: crawls a small sample of pages and checks indexing, titles and descriptions, headings, thin pages, status codes, redirects, structured data, the sitemap, and search and AI crawler access, with a 0 to 100 score, a score per area, and the fixes worth the most points. |
 | `site.sitemap` | web | Parse a single XML sitemap or index with bounded entries. Does not fetch listed URLs. |
 | `site.sitemap-generate` | web | Build an XML sitemap from crawled HTTP 200 HTML pages with no detected noindex and either no canonical or a single self-canonical. Include declared modification dates and explain exclusions. |
+| `site.slow-causes` | pagespeed | Find what makes one page slow: the scripts that hold it up, the heaviest services, tags loaded twice, videos downloaded early and a main image set to load late. Uses one Google PageSpeed test. Optional block list compares loads with and without chosen scripts in a local browser (Playwright, about 80 seconds) and traces what loads each repeated tag. |
 | `site.template-audit` | web | Audit programmatic (templated) pages: group by URL template, detect near-duplicate text, thin pages, duplicate descriptions, and missing canonicals. |
 | `site.tls` | web | Inspect a host’s TLS certificate with one handshake: issuer, names covered and whether the host matches, validity dates and days to expiry, chain trust, protocol and cipher, plus whether http:// redirects to https://. |
 | `site.url-batch` | web | Audit a list of up to 100 URLs (titles, canonicals, directives, headings, images, JSON-LD) with robots and per-host pacing. Fetched HTML only. |
@@ -510,9 +544,9 @@ written into reports. `setup.status` shows which keys are present without printi
 
 | Variable | Provider | Reports | Cost |
 | --- | --- | --- | --- |
-| `PAGESPEED_API_KEY` | Google PageSpeed Insights | `site.pagespeed` | Free; the keyless quota is often exhausted, so set a key |
+| `PAGESPEED_API_KEY` | Google PageSpeed Insights | `site.pagespeed`, `site.slow-causes` | Free; the keyless quota is often exhausted, so set a key |
 | `BING_WEBMASTER_API_KEY` | Bing Webmaster Tools | `bing.*` | Free |
-| `GOOGLE_API_KEY` | Google Cloud API key with the Chrome UX Report API and Knowledge Graph Search API enabled | `site.cwv-history`, `ai.entity-graph`; fallback for `site.pagespeed` | Free within Google's quotas |
+| `GOOGLE_API_KEY` | Google Cloud API key with the Chrome UX Report API and Knowledge Graph Search API enabled | `site.cwv-history`, `ai.entity-graph`; fallback for `site.pagespeed` and `site.slow-causes` | Free within Google's quotas |
 | `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` | DataForSEO | `keywords.*` (except `keywords.lists`), `competitors.*`, `local.*` and `links.*` provider paths | Paid per request |
 | `AHREFS_API_KEY` | Ahrefs | `competitors.top-pages`, `links.referring-domains` with `provider: "ahrefs"` | API units |
 | `INDEXNOW_KEY` | IndexNow | `site.indexnow` | Free; key file must be hosted on your site |
@@ -615,6 +649,11 @@ destinations unless `--allow-private` is set, respects robots.txt for the page,
 and caps time, requests, and pages. Without Playwright the report returns
 `RENDERER_MISSING`.
 
+`site.slow-causes` uses the same browser when you pass `block`, to time a page
+with and without chosen scripts. [Its guide](docs/slow-causes.md) covers what the
+numbers mean. Without Playwright it still reports what Google’s test shows. Run
+`node scripts/verify-slow-causes.mjs` to check the timing on a local fixture.
+
 ## How query wording affects a comparison
 
 See [Bing reporting and worked examples](docs/bing-evidence.md) for daily gaps, crawl evidence, disputed link counts and comparable citation windows.
@@ -677,6 +716,32 @@ functions accept a `GoogleContext` with an optional `LocalStore`, explicit acces
 token, or injected fetch implementation for integration testing. Keep tokens in
 server-side code. This is a Node runtime package, not a browser bundle.
 
+## Skills for one job at a time
+
+`skills/` holds:
+
+- `seo-aeo-toolkit`, the full skill. Start here if you want only one.
+- 20 wide skills, such as `page-not-indexed`, that together cover every report.
+- 24 task skills, such as `content-brief-writer`, that run a few reports in order
+  and end in one deliverable.
+- One skill per report, named after its ID: `site.redirects` is `site-redirects`.
+
+Install the few you need. Every installed skill adds its description to your
+agent's context, and a long list makes it harder to pick the right one:
+
+```sh
+npx skills add svikashk/seo-aeo-toolkit --skill seo-aeo-toolkit
+npx skills add svikashk/seo-aeo-toolkit --skill page-not-indexed
+npx skills add svikashk/seo-aeo-toolkit --list
+```
+
+`scripts/build-skills.mjs` writes them all except `seo-aeo-toolkit`. Task skills are
+defined in `scripts/task-skills.mjs` and report skills in
+`scripts/report-skills.json`. A new report needs an entry there. Edit those files, run
+`npm run build && node scripts/build-skills.mjs`, and commit the result. A test
+fails when a report belongs to no skill, two narrow skills overlap, or a file is
+out of date.
+
 ## MCP and agent skill
 
 ```sh
@@ -694,10 +759,12 @@ the `command` and `args` values. Regenerate the entry if you move the installati
 `seo_describe`, and `seo_run`. Calls share the same engine and schemas as the CLI.
 The server runs one report at a time and rejects overlapping calls as busy. The
 packaged skill explains evidence interpretation and tool use. The installer
-puts `SKILL.md` and its linked guides together in `gwg-seo/`. The agent can
+puts `SKILL.md` and its linked guides together in `seo-aeo-toolkit/`. The agent can
 read `docs/project-safety.md` and `docs/competitive-research.md` relative
 to the installed skill, even outside the source checkout. Installation
-refuses to replace an existing `gwg-seo` skill directory.
+refuses to replace an existing `seo-aeo-toolkit` skill directory. The skill was
+called `gwg-seo` up to version 0.7.0. If that folder is still there, the installer
+says so. Delete it, or your agent loads both.
 
 ## Implementation help
 
@@ -711,6 +778,9 @@ needs eight more checks and seven UTC calendar days. Three messages rotate.
 - Interactive CLI, including npm and npx, writes to stderr with default display
   settings for `start`, `audit`, `crawl`, `reports run` and `project today`.
   Pipes, CI, brief views, saved output and exports stay quiet.
+- After a link check that finds nothing broken, a person at a terminal gets one light
+  line on stderr. Agents, CI, MCP and the report itself never do. `GWG_SEO_TIPS=0`
+  turns it off too.
 - Local MCP shares the CLI counter when using the same data directory. A
   full `seo_run` can append a user-facing `resource_link` after the JSON.
   Some clients hide links. Open `gwg-seo://help/implementation` on demand.
@@ -735,15 +805,17 @@ const report = await runReport('site.finding-guide', { code: 'audit-titles' }, c
 
 ## Anonymous usage counts
 
-Except for `setup.status`, each report run from `gwg-seo` (including `mcp serve`) sends one
-anonymous event: report ID, cli or mcp, version, OS, CPU architecture, Node.js
-major version, outcome or error code, a rounded duration, and a random install
-ID. It never sends URLs, domains, keywords, prompts, file paths, credentials, or
-report output. The library API sends nothing. Totals are public at
-https://www.getwickedgrowth.com/seo/usage/.
+Except for `setup.status`, each report you run with `gwg-seo` in a terminal sends
+one anonymous event: report ID, version, OS, CPU architecture, Node.js major
+version, outcome or error code, a rounded duration, and a random install ID. It
+never sends URLs, domains, keywords, prompts, file paths, credentials, or report
+output. Totals are public at https://www.getwickedgrowth.com/seo/usage/.
+
+Reports run by a coding agent, `mcp serve`, a script, a scheduled job or CI send
+nothing, and neither does the library.
 
 Turn it off with `gwg-seo telemetry off`, `GWG_SEO_TELEMETRY=0`, or
-`DO_NOT_TRACK=1`. It is skipped when `CI` is set. Details are in
+`DO_NOT_TRACK=1`. Details are in
 [PRIVACY.md](PRIVACY.md).
 
 ## Acquisition limits and interpretation

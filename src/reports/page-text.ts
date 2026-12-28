@@ -1,5 +1,7 @@
+import { parseDocument } from '../document.js'
 import { inspectHtml } from '../html.js'
 import { type Finding, GwgError, report } from '../model.js'
+import { removeHidden } from './ai-html.js'
 import { fetchHtmlPage } from './page-meta.js'
 import { finding } from './search-lib.js'
 import { type RunContext, round } from './shared.js'
@@ -37,11 +39,18 @@ export function syllables(word: string): number {
 const tokens = (s: string) =>
   (s.match(WORD) ?? []).map((t) => t.toLowerCase().replace(/’/g, "'"))
 
-/** Split text into sentences at ., ! or ? followed by whitespace or the end. */
+/**
+ * Split text into sentences at ., ! or ? followed by whitespace or the end. A
+ * blank line ends a sentence too: headings and list items have no full stop.
+ */
 export function sentences(text: string): string[] {
   return text
-    .replace(/\s+/g, ' ')
-    .split(/(?<=[.!?])["')\]]*\s+(?=["'([]?[\p{Lu}\p{N}])/u)
+    .split(/\n[^\S\n]*\n/)
+    .flatMap((block) =>
+      block
+        .replace(/\s+/g, ' ')
+        .split(/(?<=[.!?])["')\]]*\s+(?=["'([]?[\p{Lu}\p{N}])/u),
+    )
     .map((s) => s.trim())
     .filter((s) => tokens(s).length > 0)
 }
@@ -142,6 +151,41 @@ export function analyzeText(text: string, keyword?: string) {
   }
 }
 
+const BLOCKS =
+  'address,article,aside,blockquote,br,button,caption,dd,details,div,dl,dt,figcaption,figure,form,h1,h2,h3,h4,h5,h6,header,hr,label,legend,li,main,ol,option,p,pre,section,summary,table,td,th,tr,ul'
+
+/**
+ * What a visitor reads: the main content without menus, footer and hidden parts.
+ * Many websites print no space between blocks, so put a blank line there instead
+ * of reading "in 2026.Next step" as one sentence.
+ */
+export function readingText(html: string) {
+  const { document } = parseDocument(html)
+  removeHidden(document)
+  for (const el of document.querySelectorAll(
+    'script,style,noscript,template,nav,footer,[role="navigation"],[role="contentinfo"]',
+  ))
+    el.remove()
+  for (const el of document.querySelectorAll(BLOCKS)) {
+    el.before('\n\n')
+    el.after('\n\n')
+  }
+  const all = document.body ?? document.documentElement
+  const length = (el?: Element | null) =>
+    (el?.textContent ?? '').replace(/\s+/g, ' ').length
+  // Cards for related posts are often an <article> of their own, and some pages
+  // put only part of the text inside <main>. So take the longest one, and only
+  // if it holds most of the page.
+  const main = Array.from(
+    document.querySelectorAll('main,article,[role="main"]'),
+  ).reduce<Element | null>(
+    (best, el) => (length(el) > length(best) ? el : best),
+    null,
+  )
+  const from = length(main) > length(all) / 2 ? main : all
+  return (from?.textContent ?? '').slice(0, 200_000)
+}
+
 /** Where a keyword appears in page structure (whole-token phrase match). Pure. */
 export function keywordPlacement(
   keyword: string,
@@ -175,11 +219,11 @@ export async function pageText(
   if (input.url) {
     const response = await fetchHtmlPage(input.url, ctx)
     status = response.status
-    const page = inspectHtml(response, { keepText: true, keepExtras: true })
+    const page = inspectHtml(response, { keepExtras: true })
     url = page.url
-    text = status >= 400 ? '' : (page.text ?? '')
+    text = status >= 400 ? '' : readingText(response.body)
     reasons.push(
-      'Visible text is all body text in the fetched HTML (navigation and footer included); JavaScript was not executed.',
+      'Text is the main content of the fetched HTML, without menus, footer and hidden parts; JavaScript was not executed.',
       ...page.truncated,
     )
     if (input.keyword && status < 400)

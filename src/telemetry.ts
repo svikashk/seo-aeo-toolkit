@@ -3,15 +3,20 @@ import { listReports } from './registry.js'
 import type { LocalStore } from './store.js'
 
 /**
- * Anonymous usage counts for the gwg-seo command (CLI and `mcp serve`).
+ * Anonymous usage counts for reports a person runs with gwg-seo in a terminal.
  *
- * One event per report run: report ID, surface, package version, OS, CPU
- * architecture, Node major version, outcome, error code, and a rounded
- * duration, plus a random install ID kept in the local store. Never URLs,
- * domains, keywords, prompts, file paths, credentials, or report output.
+ * Coding agents, `mcp serve`, scripts, scheduled jobs, CI and library calls
+ * send nothing. Someone has to be able to read the notice, so without a
+ * terminal on stderr there is no event. An agent that opens a terminal of its
+ * own is recognized by the variables below.
  *
- * Library calls to runReport() send nothing. Sending is bounded by a short
- * timeout and every failure is swallowed: usage counts never change a result.
+ * One event per run: report ID, package version, OS, CPU architecture, Node
+ * major version, outcome, error code, and a rounded duration, plus a random
+ * install ID kept in the local store. Never URLs, domains, keywords, prompts,
+ * file paths, credentials, or report output.
+ *
+ * Sending is bounded by a short timeout and every failure is swallowed: usage
+ * counts never change a result.
  */
 export const usageEndpoint = 'https://www.getwickedgrowth.com/api/usage'
 const record = 'telemetry'
@@ -22,7 +27,7 @@ export type UsageEvent = {
   schema: 1
   install: string
   report: string
-  surface: 'cli' | 'mcp'
+  surface: 'cli'
   version: string
   os: string
   arch: string
@@ -33,16 +38,34 @@ export type UsageEvent = {
 }
 type Env = Record<string, string | undefined>
 
-const off = (value: string | undefined) =>
+/** Set by coding agents in the shells they open. */
+const agentVariables = [
+  'AI_AGENT',
+  'ANTIGRAVITY_AGENT',
+  'AUGMENT_AGENT',
+  'CLAUDECODE',
+  'CODEX_CI',
+  'CODEX_SANDBOX',
+  'CODEX_THREAD_ID',
+  'CURSOR_AGENT',
+  'GEMINI_CLI',
+  'OPENCODE_CLIENT',
+]
+
+export const off = (value: string | undefined) =>
   value !== undefined && /^(0|false|off|no)$/i.test(value.trim())
-const on = (value: string | undefined) =>
+export const on = (value: string | undefined) =>
   value !== undefined && value.trim() !== '' && !off(value)
+
+export const isCodingAgent = (env: Env) =>
+  agentVariables.some((name) => on(env[name]))
 
 /** Why sending is disabled by the environment, or undefined when it is not. */
 export function environmentOptOut(env: Env = process.env) {
   if (off(env.GWG_SEO_TELEMETRY)) return 'GWG_SEO_TELEMETRY'
   if (on(env.DO_NOT_TRACK)) return 'DO_NOT_TRACK'
   if (on(env.CI)) return 'CI'
+  if (isCodingAgent(env)) return 'coding agent'
   if (env.NODE_TEST_CONTEXT) return 'test runner'
   return undefined
 }
@@ -67,16 +90,20 @@ async function setting(store: LocalStore): Promise<Setting> {
 export async function telemetryStatus(
   store: LocalStore,
   env: Env = process.env,
+  terminal = process.stderr.isTTY === true,
 ) {
   const s = await store.read<Partial<Setting>>(record).catch(() => undefined)
-  const blocked = environmentOptOut(env)
+  const blocked =
+    environmentOptOut(env) ?? (terminal ? undefined : 'no terminal')
   return {
     enabled: !blocked && s?.enabled !== false,
     setting: s?.enabled === false ? 'off' : 'on',
     environmentOptOut: blocked ?? null,
+    counts:
+      'Reports you run with gwg-seo in a terminal. Never runs by a coding agent, mcp serve, a script, a scheduled job, or CI.',
     endpoint: env.GWG_SEO_TELEMETRY_URL || usageEndpoint,
     sends:
-      'Report ID, cli or mcp, package version, OS, CPU architecture, Node major version, ok or error code, rounded duration, random install ID.',
+      'Report ID, package version, OS, CPU architecture, Node major version, ok or error code, rounded duration, random install ID.',
     neverSends:
       'URLs, domains, keywords, prompts, file paths, credentials, or report output.',
     disable:
@@ -90,8 +117,8 @@ export async function setTelemetry(store: LocalStore, enabled: boolean) {
   return telemetryStatus(store)
 }
 
-const notice = `GWG SEO sends anonymous usage counts: report ID, version, OS, and
-whether the run succeeded. Never URLs, keywords, or report output.
+const notice = `GWG SEO sends anonymous usage counts for reports you run in a terminal: report ID,
+version, OS, and whether the run succeeded. Never URLs, keywords, or report output.
 Turn it off with: gwg-seo telemetry off  (or GWG_SEO_TELEMETRY=0)
 Details: https://www.getwickedgrowth.com/seo/usage/
 `
@@ -108,7 +135,6 @@ export function usageEvent(
   input: {
     installId: string
     report: string
-    surface: 'cli' | 'mcp'
     version: string
     ok: boolean
     error?: unknown
@@ -121,7 +147,7 @@ export function usageEvent(
     schema: 1,
     install: input.installId,
     report: known.has(input.report) ? input.report : 'unknown',
-    surface: input.surface,
+    surface: 'cli',
     version: input.version,
     os: process.platform,
     arch: process.arch,
@@ -150,11 +176,14 @@ export async function recordRun(
     env?: Env
     fetch?: typeof globalThis.fetch
     stderr?: (text: string) => void
+    /** Whether a person can read stderr. Defaults to the process. */
+    terminal?: boolean
   } = {},
 ) {
   const env = options.env ?? process.env
   try {
     if (environmentOptOut(env)) return false
+    if (!(options.terminal ?? process.stderr.isTTY)) return false
     const s = await setting(store)
     if (!s.enabled) return false
     if (!s.noticeShown) {

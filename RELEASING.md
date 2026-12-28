@@ -22,6 +22,51 @@ HubSpot sample contained no associated deals. Positive deal attribution,
 business conversion outcomes and paid provider responses remain fixture-tested.
 The local benchmark compares GWG builds only.
 
+The owner published 0.7.0 on 2026-12-24. It added
+194 agent skills (one per report, plus wide and task skills), optional anonymous
+counts of report runs by skill (see PRIVACY.md), a new package description, and
+updated dependencies. `npm run check` accepts one documented `domutils` advisory
+group that this package cannot reach; `scripts/audit-dependencies.mjs` explains
+why and fails if that changes.
+
+The owner approved 0.7.1 on 2026-12-24. It counts only reports a person runs in
+a terminal, so agent skills need no instruction about usage counts, and renames
+the main skill to `seo-aeo-toolkit`.
+
+0.7.2 was prepared on 2026-12-25. It corrects two checks in the answer readiness
+score used by `ai.citation-readiness` and `ai.answer-compare`. The author check,
+which `ai.answerability` also uses, now finds the bylines most published articles
+use. The definition check accepts an abbreviation beside the term and rejects
+ordinary sentences such as "And this is the first step".
+
+The owner approved 0.7.3 on 2026-12-25. It adds a check for a newer release, at
+most once a day, and `gwg-seo update` (see PRIVACY.md). It also reads pages that
+send up to 64 KB of response headers. Sites above Node's 16 KB default, such as
+webflow.com, used to fail with a network error.
+
+The owner approved 0.7.4 on 2026-12-26. It adds one light line on stderr after a link
+check that finds nothing broken. Only a person at a terminal sees it.
+
+0.7.5 was prepared on 2026-12-28. It corrects how real websites are read. Attribute
+names count in any case, so language tags and dates on pages built with React or
+Next.js are found. Written schema markup keeps the author's name apart from the job
+title. Sentence lengths are right on pages that print no space between blocks. A full
+crawl shortens long link and picture lists instead of failing above 2 MB. Google
+updates that were announced weeks ahead, such as the December 2026 core update, are
+no longer skipped once they have finished: they start on their release day.
+
+The owner approved 0.8.0 on 2026-12-28. It adds two reports, 151 in total.
+`site.link-tiers` plans internal links toward money pages; its Search Console input is
+verified against fixtures only. `site.slow-causes` names the scripts, tags, images and
+videos that slow a page down. It was checked with live PageSpeed answers and a real
+browser, and its optional browser test needs Playwright.
+
+0.9.0 was prepared on 2026-12-28. It adds `ai.buyer-test`, 152 reports in total. The
+report asks eight questions a software buyer's AI agent would ask and shows what a site
+lets it answer. Fixed rules decide each answer, and no model runs. The rules were graded
+on labelled vendor sites; those labels were made with AI and still need a check by a
+person. No other report changes.
+
 1. Review the replacement's implementation, evidence limits, license, README,
    privacy policy, and packed files. Run a live Google account and property smoke
    test if Google reports will be part of the release promise. Automated tests
@@ -40,7 +85,7 @@ The local benchmark compares GWG builds only.
    manifest in `release/`, compare its commit to `git rev-parse HEAD`, and retain
    the archive checksum. Verify its name and version are the intended release.
 6. If the approved release includes public source, change the visibility of
-   `svikashk/gwg-seo` and verify it. Then publish the exact prepared archive with
+   `svikashk/seo-aeo-toolkit` and verify it. Then publish the exact prepared archive with
    `npm publish ./release/<archive>.tgz --access public --registry=https://registry.npmjs.org`.
    Complete any account authentication or 2FA prompts locally. Do not publish a
    directory that may have changed after validation.

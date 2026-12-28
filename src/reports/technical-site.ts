@@ -449,6 +449,31 @@ const FIELD = [
   ['EXPERIMENTAL_TIME_TO_FIRST_BYTE', 'ttfbMs', 800, 1800],
 ] as const
 
+type Experience = {
+  metrics?: Record<string, { percentile?: number; category?: string }>
+  origin_fallback?: boolean
+  originFallback?: boolean
+}
+const usable = (n: unknown): n is number =>
+  typeof n === 'number' && Number.isFinite(n) && n >= 0
+
+/** Real-visitor metrics for the page, or for the whole site when the page has none. */
+export function fieldSample(data: Record<string, unknown>) {
+  const page = (data.loadingExperience ?? {}) as Experience
+  const origin = (data.originLoadingExperience ?? {}) as Experience
+  const hasSample = (v: Experience) =>
+    FIELD.some(([k]) => usable(v.metrics?.[k]?.percentile))
+  const useOrigin = !hasSample(page) && hasSample(origin)
+  const chosen = useOrigin ? origin : page
+  return {
+    metrics: chosen.metrics ?? {},
+    fallback:
+      useOrigin ||
+      chosen.origin_fallback === true ||
+      chosen.originFallback === true,
+  }
+}
+
 export async function performance(
   input: { urls: string[]; strategies?: ('mobile' | 'desktop')[] },
   ctx: RunContext,
@@ -461,8 +486,6 @@ export async function performance(
       ]
   const findings: Finding[] = []
   const results: unknown[] = []
-  const usable = (n: unknown): n is number =>
-    typeof n === 'number' && Number.isFinite(n) && n >= 0
   const strategies = new Set(input.strategies ?? ['mobile', 'desktop'])
   let observed = 0
   for (const url of new Set(input.urls.map((raw) => webUrl(raw)))) {
@@ -488,19 +511,7 @@ export async function performance(
           lab[name] =
             !lh.runtimeError && usable(v) ? Math.round(v * 1000) / 1000 : null
         }
-        type Experience = {
-          metrics?: Record<string, { percentile?: number; category?: string }>
-          origin_fallback?: boolean
-          originFallback?: boolean
-        }
-        const page = (data.loadingExperience ?? {}) as Experience
-        const origin = (data.originLoadingExperience ?? {}) as Experience
-        const hasSample = (v: Experience) =>
-          FIELD.some(([k]) => usable(v.metrics?.[k]?.percentile))
-        const useOrigin = !hasSample(page) && hasSample(origin)
-        const le = useOrigin ? origin : page
-        const fallback =
-          useOrigin || le.origin_fallback === true || le.originFallback === true
+        const { metrics, fallback } = fieldSample(data)
         if (fallback)
           reasons.push(
             `Only origin-level field data is available for ${url} (${strategy}).`,
@@ -508,7 +519,7 @@ export async function performance(
         const field: Record<string, { p75: number; category: string } | null> =
           {}
         for (const [metric, name, good, poor] of FIELD) {
-          const m = le.metrics?.[metric]
+          const m = metrics[metric]
           if (!usable(m?.percentile)) {
             field[name] = null
             continue

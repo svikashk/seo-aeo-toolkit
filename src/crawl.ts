@@ -7,7 +7,7 @@ const robotsParser: typeof import('robots-parser').default = createRequire(
 
 import { SaxesParser } from 'saxes'
 import { inspectHtml, type Page } from './html.js'
-import { failure, GwgError, integer, report, webUrl } from './model.js'
+import { failure, fits, GwgError, integer, report, webUrl } from './model.js'
 import { Network, type NetworkOptions, type ResponseData } from './network.js'
 
 export type CrawlOptions = NetworkOptions & {
@@ -19,6 +19,10 @@ export type CrawlOptions = NetworkOptions & {
   keepText?: boolean
   /** Keep JSON-LD objects, date signals and subheadings (programmatic use only). */
   keepExtras?: boolean
+  /** Keep link regions and unlinked passages (programmatic use only). */
+  keepLinkContext?: boolean
+  /** Leave a discovered URL unread (programmatic use only). */
+  skip?: (url: string) => boolean
 }
 // A missing or inaccessible robots file supplies no crawl directives.
 // Treat rate limits and transient client failures as a reason to back off.
@@ -133,7 +137,10 @@ export class CrawlSession {
   async page(
     url: string,
     origin: string,
-    options: { keepText?: boolean; keepExtras?: boolean } = {},
+    options: Pick<
+      CrawlOptions,
+      'keepText' | 'keepExtras' | 'keepLinkContext'
+    > = {},
   ) {
     return inspectHtml(await this.html(url, origin), options)
   }
@@ -196,6 +203,34 @@ export async function auditPage(options: CrawlOptions) {
 export async function crawlSite(options: CrawlOptions) {
   return (await crawlCore(options)).result
 }
+/** Keep a large crawl inside the output limit. Every page, status, title and
+ * finding stays. Only the lists of links and pictures on each page get shorter. */
+export function fitCrawl(result: Awaited<ReturnType<typeof crawlSite>>) {
+  if (fits(result)) return result
+  for (const keep of [100, 50, 20, 5, 0]) {
+    const shorter = {
+      ...result,
+      coverage: {
+        ...result.coverage,
+        status: 'partial' as const,
+        reasons: [
+          ...result.coverage.reasons,
+          `The full crawl exceeds the 2 MB output limit, so each page lists at most ${keep} links and ${keep} pictures. Pages, status codes, titles and findings are complete. Use site.internal-links for links between pages, or site.crawl-large for a disk-backed crawl.`,
+        ],
+      },
+      data: {
+        ...result.data,
+        pages: result.data.pages.map((page) => ({
+          ...page,
+          links: page.links.slice(0, keep),
+          imageSources: page.imageSources.slice(0, keep),
+        })),
+      },
+    }
+    if (fits(shorter)) return shorter
+  }
+  return result
+}
 /** Crawl and also return the sitemap URLs used as seeds (for orphan checks). */
 export async function crawlCore(options: CrawlOptions) {
   const start = webUrl(options.url),
@@ -229,7 +264,11 @@ export async function crawlCore(options: CrawlOptions) {
     ? await seedFromSitemaps(session, start, origin, reasons)
     : { sitemaps: [] as string[], urls: [] as string[] }
   for (const seed of sitemapSeeds.urls)
-    if (!discovered.has(seed) && discovered.size < 2000) {
+    if (
+      !discovered.has(seed) &&
+      discovered.size < 2000 &&
+      !options.skip?.(seed)
+    ) {
       discovered.add(seed)
       queue.push({ url: seed, depth: 1 })
     }
@@ -242,6 +281,7 @@ export async function crawlCore(options: CrawlOptions) {
       const page = await session.page(item.url, origin, {
         keepText: options.keepText,
         keepExtras: options.keepExtras,
+        keepLinkContext: options.keepLinkContext,
       })
       completed.add(item.url)
       if (completed.has(page.url) && item.url !== page.url) continue
@@ -257,7 +297,8 @@ export async function crawlCore(options: CrawlOptions) {
         if (
           new URL(link.url).origin !== origin ||
           discovered.has(link.url) ||
-          link.nofollow
+          link.nofollow ||
+          options.skip?.(link.url)
         )
           continue
         if (item.depth >= maxDepth) {

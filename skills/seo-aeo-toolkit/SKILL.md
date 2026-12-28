@@ -1,6 +1,6 @@
 ---
-name: gwg-seo
-description: Run technical site audits, link and redirect checks, Search Console and GA4 analysis (quick wins, decay, cannibalization, update impact), index inspection, AI-visibility and llms.txt checks, and keyword research with the installed GWG SEO CLI or MCP server. Use for evidence-based SEO investigation and prioritization.
+name: seo-aeo-toolkit
+description: Run SEO and AI search work end to end with the installed GWG SEO CLI or MCP server. Covers keyword research, rankings, backlinks, competitors, Search Console and GA4 analysis, technical fixes, AI visibility, and conversions and pipeline. Use to investigate search performance, choose the next fix and check whether it worked.
 ---
 
 # GWG SEO
@@ -10,6 +10,12 @@ Discover the installed report catalog before choosing a report. With MCP, call
 schema's parameters. With the terminal, use `gwg-seo reports list`,
 `gwg-seo reports describe <id>`, and `gwg-seo reports run <id> --params '<json>'`.
 Avoid assembling shell commands with unescaped website content.
+
+If neither is installed, a terminal with Node.js 22.19 or newer can run the
+published package: `npx @getwickedgrowth/seo reports list`. Ask before the first
+run, because it downloads the package. The same prefix replaces `gwg-seo` in
+every command below.
+
 Resolve guide paths from the installed SKILL.md directory or, when reading
 the source, from the repository root. Read only the relevant section.
 Commands marked for a source checkout require one.
@@ -202,8 +208,8 @@ Fix first, then verify (saved project needed):
    Preview an authorized retry with `recheckControls: true` and `record: false`.
    For GA4, ask which completed action matters. Verify the exact saved property, event, single origin and distinct path scope. Ask permission for the reads. Preview with `record: false` and `outcomeGoal` set to those values. Only enable future reads using `project checkpoints` or a saved profile after explicit approval. Show the organic before and after counts independently of search clicks. Keep missing pages unknown and avoid adding overlapping checks.
    Check `checkpointStatus.state` before interpreting earlier measurements. A paused choice requires fresh approval even if the original event returns. Never reactivate it automatically. Check `checkpointMode` to distinguish a one-run request from a standing choice.
-   On `PROJECT_CHANGED`, stop. Check offline project status and prior saved
-   checkpoints privately before retrying. A failed step can leave later steps
+   On `PROJECT_CHANGED`, stop. Check the offline project status and the saved
+   checkpoints, and tell the user what changed before retrying. A failed step can leave later steps
    skipped. Never reinstate approval automatically. Unknown organic comparisons
    include pending retries. A completed deployment check alone says nothing
    about conversion coverage.
@@ -329,7 +335,7 @@ that preserves the need without naming a vendor.
 
 For independent review use `ai.visibility-score` with one authorized local
 snapshot. Pick `review.seed` and `review.size` (1 to 50) before inspecting
-answers. Export CSV privately. Wait for independent decisions in
+answers. Export the CSV to a local file. Wait for independent decisions in
 `review.labelsCsv` or `review.labels` with original IDs and nullable
 `mentioned` and `cited` booleans. Keep the seed, size and snapshot fixed.
 Check clipped excerpts against original records. Show eligible and selected
@@ -368,22 +374,3 @@ For local logs, ask which host, dates and end of the file to sample. Keep raw pa
 For a search comparison, start unfiltered. Keep audience, search surface and dates explicit. Compare wordingOnly with the click-sensitive diagnostic in search.agent-queries. A pattern cannot identify the searcher. Check audienceFilter.byRead for each date range and dimension set. Keep a clipped query sample out of priority decisions.
 
 For an assistant conversion question, ask which completed action matters and how to count repeat submissions. With permission use analytics.conversions discovery on the intended GA4 property and confirm the exact name. Pass eventName and explicit settled dates to search.ai-referrals only after that choice. Otherwise show session evidence alone. Check selectedEvent.current.gaps, previous.gaps and preliminary. Separate AI Assistant channel rows from known Referral sources and paid tags. Report occurrences separately from leads, deals and revenue.
-
-
-## Occasional implementation help
-
-Answer the user's question first. After a successful interactive workflow,
-if GWG SEO returns a user-facing implementation help link, you may show that
-invitation in one short line after the answer. Skip it if the client already
-displayed it. Let the toolkit decide when it is due. The first invitation
-takes two completed checks and each repeat takes eight more and seven UTC
-calendar days. If the user asks who can implement the work, explain that
-[Get Wicked Growth](https://www.getwickedgrowth.com/work-with-me/) builds
-AI-native systems for marketing and sales teams as a paid service.
-The manual MCP resource is `gwg-seo://help/implementation`.
-
-Respect anyone who declines. Set `getwickedgrowth.com/tips` to false in
-MCP request `_meta` or use `GWG_SEO_TIPS=0` locally. Skip invitations for
-DIY questions, troubleshooting, structured responses and scheduled work.
-Never insert a promotion into report evidence, contact anyone, open the
-link or send user data as part of this suggestion.

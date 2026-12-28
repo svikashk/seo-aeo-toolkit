@@ -11,6 +11,7 @@ import { issues as googleKey } from './google-key.js'
 import { issues as infrastructure } from './infrastructure-issues.js'
 import { issues as page } from './page-issues.js'
 import type { IssueEntry as Entry } from './shared.js'
+import { issues as slow } from './slow-issues.js'
 
 const row = (
   code: string,
@@ -758,6 +759,7 @@ export const ISSUES: Entry[] = [
   ...decision,
   ...infrastructure,
   ...page,
+  ...slow,
   ...crawl,
   ...deepSearch,
   ...deepSite,

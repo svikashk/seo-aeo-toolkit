@@ -221,6 +221,9 @@ export class Network {
         u,
         {
           method,
+          // Node stops at 16 KB of response headers. Some sites send more, so
+          // the request failed even though the page was fine.
+          maxHeaderSize: 65_536,
           ...(this.agents
             ? {
                 agent:
@@ -230,7 +233,7 @@ export class Network {
               }
             : {}),
           headers: {
-            'User-Agent': 'GWG-SEO/0.7',
+            'User-Agent': 'GWG-SEO/0.9',
             Accept:
               extra.accept ??
               'text/html,application/xml,text/plain,application/json',

@@ -30,20 +30,55 @@ server and browser tools respect Do Not Track and Global Privacy Control.
 No reminder includes a site, query, report data, account or tracking code.
 The toolkit displays a plain link and does not request the destination.
 
+## Update check
+
+From version 0.7.3, after a report that used the network, `gwg-seo` asks npm for
+the newest version number of this package, at most once per UTC day. It is a plain
+request to `https://registry.npmjs.org/@getwickedgrowth%2Fseo/latest`. It contains
+no ID, installed version, report name or site. npm sees an ordinary request from
+your IP address, as it does when you install a package. Get Wicked Growth receives
+nothing.
+
+If a newer release exists, one line on stderr says so. After a failed report it is
+an `update` field in the error JSON. With `gwg-seo mcp serve` it is a separate text
+block after the result. For a coding agent or an MCP client the line starts with
+"Tell the user:", so that it reaches you. The check itself never updates anything.
+`update-check.json` in the local data directory holds the day of the last check.
+
+The check runs only where someone can read that line: a person at a terminal, a
+recognized coding agent or an MCP client. Scripts, scheduled jobs, CI, offline
+runs, source checkouts and library calls never make the request. Turn it off with
+`GWG_SEO_UPDATE_CHECK=0`. `NO_UPDATE_NOTIFIER=1` and `DO_NOT_TRACK=1` work too.
+
+`gwg-seo update` asks npm for the newest version, installs it with
+`npm install --global` if it is newer than yours, then runs
+`npx skills@latest update seo-aeo-toolkit --global`. Those tools contact npm, GitHub
+and skills.sh on their own terms.
+
 ## Anonymous usage counts
 
-When you run a report other than `setup.status` with the `gwg-seo` command (including `gwg-seo mcp serve`),
-it sends one small event to `https://www.getwickedgrowth.com/api/usage`. The
-event contains: the report ID (for example `page.audit`), whether it ran from the
-command line or MCP, the package version, the operating system and CPU
+When you run a report other than `setup.status` with `gwg-seo` in a terminal, the
+command sends one small event to `https://www.getwickedgrowth.com/api/usage`. The
+event contains: the report ID (for example `page.audit`), the word `cli`, the
+package version, the operating system and CPU
 architecture, the Node.js major version, `ok` or an error code such as
 `FETCH_FAILED`, the duration rounded to a coarse bucket, and a random install ID
 generated on your machine and stored in `telemetry.json` in the local storage
 directory.
 
 It never contains URLs, domains, keywords, prompts, file paths, credentials,
-project names, error messages, or report output. Importing the package as a
-library (`runReport`, `auditPage`, and so on) sends nothing.
+project names, error messages, or report output.
+
+Only runs a person can see are counted. From version 0.7.1 nothing is sent for:
+
+- `gwg-seo mcp serve`
+- a coding agent, recognized by a variable it sets, such as `CLAUDECODE`
+- a script, scheduled job or anything else without a terminal on stderr
+- CI, recognized by the `CI` variable
+- code that imports the package as a library (`runReport`, `auditPage`, and so on)
+
+Versions 0.3.0 to 0.7.0 also counted runs by coding agents and `mcp serve`, and
+0.7.0 could include the name of a published GWG SEO skill. Update to stop that.
 
 The server keeps only daily totals per field and a count of distinct install
 IDs (it hashes them and does not store the raw ID). Your IP address is hashed
@@ -55,8 +90,8 @@ The first counted report run prints a notice to stderr. To turn sending off:
 - `gwg-seo telemetry off` (saved in the local storage directory), or
 - set `GWG_SEO_TELEMETRY=0` or `DO_NOT_TRACK=1`.
 
-It is also skipped when `CI` is set. `gwg-seo telemetry status` shows the current
-state. Sending uses a 1.5 second timeout and failures are ignored, so it never
+`gwg-seo telemetry status` shows whether a run from the same place would be
+counted. Sending uses a 1.5 second timeout and failures are ignored, so it never
 changes a report or its exit code.
 
 Website reports send GET requests to the selected website, its robots.txt, and

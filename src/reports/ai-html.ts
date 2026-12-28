@@ -1,6 +1,6 @@
 import { setTimeout as pause } from 'node:timers/promises'
-import { parseHTML } from 'linkedom'
 import { CrawlSession, seedFromSitemaps } from '../crawl.js'
+import { parseDocument } from '../document.js'
 import { failure, GwgError, webUrl } from '../model.js'
 import type { NetworkOptions, ResponseData } from '../network.js'
 
@@ -130,7 +130,7 @@ export type JsonLdNode = Record<string, unknown> & { types: string[] }
 
 /** Parsed view of a fetched HTML document, bounded. */
 export function parsePage(response: ResponseData) {
-  const { document } = parseHTML(response.body)
+  const { document } = parseDocument(response.body)
   const base = response.url
   const abs = (href: string | null | undefined) => {
     try {
@@ -326,37 +326,206 @@ export const QUESTION =
   /^(what|why|how|when|where|who|which|can|does|do|is|are|should|will)\b|\?$/i
 
 // A template or image credit can use the same CSS class as an article byline.
-export function editorialByline(scope: ParentNode) {
+const CREDIT =
+  /^(?:(?:site|website|theme|image|photo|design|template|illustration|graphics?|video|icons?)\s+(?:credits?(?:\s+to)?|by)|(?:powered|hosted|designed|built|developed|maintained|provided|sponsored|made)\s+by)\b/i
+// "By", "Medically reviewed by" or "Author:" in front of a name.
+const BY = /^(?:(?:\p{L}+\s+){0,2}by|authors?)\b\s*:?\s*/iu
+// Two to five capitalized words, or a name in a script without capitals.
+const PERSON =
+  /^(?:\p{Lu}[\p{L}\p{M}.'’-]*(?:\s(?:(?:de|del|della|der|den|van|von|da|di|dos|la|le|el|al|bin|ibn|y)\s){0,2}\p{Lu}[\p{L}\p{M}.'’-]*){1,4}|\p{Lo}[\p{Lo}\p{M}\s・·]{1,30})$/u
+// Capitalized interface text that can sit next to a name. "Read" is a label in
+// "Read more" and "5 min read", and a surname in "Ash Read".
+const LABEL =
+  /\b(?:about|all|articles?|authors?|bio|contributors?|editors?|follow|last|meet|more|posts?|profile|published|reviewed|share|subscribe|updated|view|writers?|written|checked)\b|\bread\s|\b(?:also|long|mins?|minutes?|must|quick)\s+read\b/i
+const AUTHOR_PATH =
+  /(?:\/(?:authors?|writers?|contributors?|columnists?|reporters?|journalists?)|^\/by)\/[^/]+/i
+export const OTHER_PEOPLE =
+  '[class*="comment" i],[class*="testimonial" i],[class*="quote" i],[class*="related" i],blockquote'
+
+/** Names at the start of a line: "By Dana Reed, May 1" gives "Dana Reed". */
+function leadingNames(value: string) {
+  const line = value.replace(BY, '').split(/\s*[|·•–—]\s*|\s-\s/)[0] ?? ''
+  const parts = line.split(/\s*,\s*(?:(?:and|&)\s+)?|\s+(?:and|&)\s+/)
+  const list = /[\s,](?:and|&)\s/.test(line) ? parts : parts.slice(0, 1)
+  const end = list.findIndex((part) => !PERSON.test(part) || LABEL.test(part))
+  return (end < 0 ? list : list.slice(0, end)).join(', ')
+}
+
+/** Text between tags. React splits one line with empty comments, so join across them. */
+export function* textLines(node: Node): Generator<string> {
+  let run = ''
+  for (const child of node.childNodes) {
+    if (child.nodeType === 3) run += child.textContent ?? ''
+    if (child.nodeType !== 1) continue
+    if (run.trim()) yield text(run, 200)
+    run = ''
+    yield* textLines(child)
+  }
+  if (run.trim()) yield text(run, 200)
+}
+
+const AND = /^(?:,|(?:,\s*)?(?:&|and))$/i
+const AND_BEFORE = /^(?:,\s*(?:(?:&|and)\s+)?|(?:&|and)\s+)/i
+const AND_AFTER = /(?:,\s*(?:&|and)|,|\s(?:&|and))$/i
+
+/** Everyone named on the first line with a name. A job title on its own line is
+ * not part of the name. Names with a link each are joined by "and" or a comma,
+ * and a comma alone can also stand between a name and a job title. */
+function namesByLine(el: Element) {
+  const names: string[] = []
+  let first = 0
+  let joined = false
+  let and = false
+  for (const line of textLines(el)) {
+    if (names.length && AND.test(line)) {
+      joined = true
+      and ||= line !== ','
+      continue
+    }
+    if (names.length && !joined && !AND_BEFORE.test(line)) break
+    const found = CREDIT.test(line)
+      ? ''
+      : leadingNames(line.replace(AND_BEFORE, '').replace(AND_AFTER, ''))
+    if (!found && names.length) break
+    if (found) names.push(...found.split(', '))
+    first ||= names.length
+    joined = AND_AFTER.test(line)
+    and ||= /(?:&|\band)$/i.test(line) || /^(?:,\s*)?(?:&|and)\s/i.test(line)
+  }
+  return and ? names : names.slice(0, first)
+}
+
+/** Everyone named in a byline. A box can say which of its lines is the name. */
+export function namesIn(el: Element) {
+  const names = namesByLine(el)
+  for (const marked of el.querySelectorAll(
+    '[itemprop="name"],[class~="fn"],[class*="name" i]',
+  )) {
+    const own = namesByLine(marked)
+    if (own[0] && !names.includes(own[0])) return own
+    if (own[0]) break
+  }
+  return names.length
+    ? names
+    : leadingNames(text(el.textContent, 120)).split(', ').filter(Boolean)
+}
+
+/** Names in the order the page shows them, as one line of text. */
+const nameIn = (el: Element) => namesIn(el).join(', ')
+
+/** "post-author", "authorName" and "c-byline" mark an author. "authority" and "photo-author" do not. */
+function marksAuthor(el: Element) {
+  const words = ['class', 'id', 'data-testid', 'data-component']
+    .map((name) => el.getAttribute(name) ?? '')
+    .join(' ')
+    .replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2')
+    .toLowerCase()
+    .split(/[^a-z]+/)
+  return (
+    words.some((w) => /^(?:authors?|bylines?)$/.test(w)) &&
+    !words.some((w) =>
+      /^(?:comments?|reviews?|testimonials?|quotes?|related|photos?|images?|credits?|captions?|role|title|job|position|bio|date|time|social)$/.test(
+        w,
+      ),
+    )
+  )
+}
+
+/** A link to an author page on the same site, outside running text. */
+function isProfile(p: ParsedPage, link: Element) {
+  const url = p.abs(link.getAttribute('href'))
+  if (!url || hostOf(url) !== hostOf(p.url)) return false
+  if (!AUTHOR_PATH.test(new URL(url).pathname)) return false
+  const sentence = text(link.closest('p,li')?.textContent, 600)
+  return sentence.split(' ').length <= 25
+}
+
+type NamedAuthor = { name: string; organization: boolean }
+
+const linksAway = (heading: Element) =>
+  /^(?!#)./.test(
+    (heading.closest('a[href]') ?? heading.querySelector('a[href]'))
+      ?.getAttribute('href')
+      ?.trim() ?? '',
+  )
+
+/** Authors named in the page's own markup, following JSON-LD @id references. */
+function markupAuthors(p: ParsedPage): NamedAuthor[] {
+  const meta = p.meta('meta[name="author" i]')
+  const declared = p.jsonLd
+    .flatMap((n) => n.author)
+    .map((a): NamedAuthor => {
+      if (typeof a === 'string') return { name: text(a), organization: false }
+      const ref = (a ?? {}) as Record<string, unknown>
+      const node = ref.name
+        ? ref
+        : (p.jsonLd.find((n) => ref['@id'] && n['@id'] === ref['@id']) ?? ref)
+      return {
+        name: typeof node.name === 'string' ? text(node.name) : '',
+        organization:
+          !!node['@type'] && ![node['@type']].flat().includes('Person'),
+      }
+    })
+  return [{ name: meta, organization: false }, ...declared].filter(
+    (a) => a.name,
+  )
+}
+
+/** The author a reader can see: a byline, a name beside the headline, or the
+ * markup's own author written out on the page. */
+export function visibleAuthor(p: ParsedPage) {
+  const scope = p.main ?? p.document.body
+  if (!scope) return ''
   for (const el of scope.querySelectorAll(
     '[rel~="author"],.author,.byline,[itemprop="author"]',
   )) {
     const candidate = text(el.textContent, 120)
-    if (
-      candidate &&
-      !/^(?:(?:site|website|theme|image|photo|design|template|illustration|graphics?|video|icons?)\s+(?:credits?(?:\s+to)?|by)|(?:powered|hosted|designed|built|developed|maintained|provided|sponsored|made)\s+by)\b/i.test(
-        candidate,
-      )
-    )
-      return candidate
+    if (!candidate.replace(BY, '') || CREDIT.test(candidate)) continue
+    return nameIn(el) || candidate
   }
+  // Beside the headline: before the first section that follows an opening paragraph.
+  const h1 = scope.querySelector('h1')
+  let afterHeadline = !h1
+  let opened = false
+  for (const el of scope.querySelectorAll(
+    'h1,h2,h3,h4,p,a[href],[class],[id],[data-testid],[data-component]',
+  )) {
+    if (el === h1) afterHeadline = true
+    if (el.tagName === 'H2' && afterHeadline && opened) break
+    // A linked heading starts a list of other articles, each with its own author.
+    if (/^H[2-4]$/.test(el.tagName) && linksAway(el)) break
+    const paragraph = el.tagName === 'P' && afterHeadline && !opened
+    const profile = el.tagName === 'A' && isProfile(p, el)
+    if (!paragraph && !profile && !marksAuthor(el)) continue
+    const content = text(el.textContent, 600)
+    const words = content.split(' ').length
+    if (paragraph && words >= 8) opened = true
+    if (!profile && !marksAuthor(el)) continue
+    if (!content || words > 60 || el.querySelector('h1,h2')) continue
+    const box = el.closest(OTHER_PEOPLE)
+    if (CREDIT.test(content) || (box && !box.contains(h1 ?? scope))) continue
+    const name = nameIn(el)
+    if (name) return name
+  }
+  const named = markupAuthors(p)
+    .filter(
+      (a) => !a.organization && PERSON.test(a.name) && a.name !== p.siteName,
+    )
+    .map((a) => a.name.toLowerCase())
+  if (named.length)
+    for (const line of textLines(scope)) {
+      const name = leadingNames(line)
+      if (name && named.includes(name.toLowerCase())) return name
+    }
   return ''
 }
 
-/** Author signal from meta author, a byline element, or JSON-LD author. */
+/** Author signal from meta author, a visible byline, or JSON-LD author. */
 export function authorOf(p: ParsedPage) {
   return (
     p.meta('meta[name="author" i]') ||
-    editorialByline(p.main ?? p.document) ||
-    p.jsonLd
-      .map((n) => n.author)
-      .map((a) =>
-        typeof a === 'string'
-          ? a
-          : a && typeof a === 'object'
-            ? String((a as { name?: unknown }).name ?? '')
-            : '',
-      )
-      .find(Boolean) ||
+    visibleAuthor(p) ||
+    markupAuthors(p)[0]?.name ||
     ''
   )
 }

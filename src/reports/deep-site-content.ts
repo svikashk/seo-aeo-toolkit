@@ -1,5 +1,4 @@
 import { searchConsole } from '../google.js'
-import type { Page } from '../html.js'
 import { type Finding, failure, report } from '../model.js'
 import {
   type AcquireInput,
@@ -14,6 +13,7 @@ import {
 } from './deep-site-lib.js'
 import { FAQ_SOURCE, validateJsonLd } from './deep-site-schema.js'
 import { type RunContext, resolveWindow, round } from './shared.js'
+import { compareDocs, topTerms, vectorize } from './text-similarity.js'
 
 const DAY = 86_400_000
 
@@ -409,8 +409,6 @@ export async function freshnessReport(
 
 /* -------------------------- link suggestions -------------------------- */
 
-type Doc = { page: Page; weights: Map<string, number>; norm: number }
-
 export async function linkSuggestionsReport(
   input: AcquireInput & {
     site?: string
@@ -446,34 +444,7 @@ export async function linkSuggestionsReport(
       `${excludedTargets.size} pages pointing to a different canonical were skipped as targets.`,
     )
   const byUrl = aliases(pages)
-  // Term frequencies with field weights.
-  const raw = usable.map((p) => {
-    const tf = new Map<string, number>()
-    const add = (text: string, weight: number) => {
-      for (const t of tokens(text)) tf.set(t, (tf.get(t) ?? 0) + weight)
-    }
-    add(p.title, 3)
-    add(p.headings.join(' '), 2)
-    add(p.extras?.subheadings.join(' ') ?? '', 2)
-    add((p.text ?? '').slice(0, 50000), 1)
-    return { page: p, tf }
-  })
-  const df = new Map<string, number>()
-  for (const r of raw)
-    for (const t of r.tf.keys()) df.set(t, (df.get(t) ?? 0) + 1)
-  const n = raw.length
-  const docs: Doc[] = raw.map(({ page, tf }) => {
-    const weights = new Map<string, number>()
-    let sum = 0
-    for (const [t, f] of tf) {
-      const d = df.get(t) ?? 1
-      if (d === n && n > 2) continue // appears everywhere: navigation noise
-      const w = Math.log(1 + f) * Math.log(1 + n / d)
-      weights.set(t, w)
-      sum += w * w
-    }
-    return { page, weights, norm: Math.sqrt(sum) }
-  })
+  const docs = vectorize(usable)
   // Optional Search Console demand per target page.
   const demand = new Map<string, { impressions: number; position: number }>()
   if (input.site) {
@@ -525,18 +496,8 @@ export async function linkSuggestionsReport(
     for (const b of docs) {
       if (a === b || linked.has(`${a.page.url}|${b.page.url}`)) continue
       if (!a.norm || !b.norm || excludedTargets.has(b.page.url)) continue
-      let dot = 0
-      const shared: [string, number][] = []
-      for (const [t, w] of b.weights) {
-        const x = a.weights.get(t)
-        if (x) {
-          dot += x * w
-          shared.push([t, x * w])
-        }
-      }
-      if (!dot) continue
-      const similarity = Math.min(1, dot / (a.norm * b.norm))
-      if (similarity < minScore) continue
+      const { similarity, shared } = compareDocs(a, b)
+      if (!similarity || similarity < minScore) continue
       const d = demand.get(b.page.url)
       const demandBoost = d
         ? round(
@@ -582,10 +543,7 @@ export async function linkSuggestionsReport(
         demandBoost,
         anchor: anchor.slice(0, 80),
         anchorFoundInSource: found,
-        sharedTerms: shared
-          .sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))
-          .slice(0, 6)
-          .map(([t]) => t),
+        sharedTerms: topTerms(shared, 6),
       })
     }
   }

@@ -1,6 +1,6 @@
 ---
 name: page-speed-check
-description: "Measure page speed and Core Web Vitals from real Chrome users and lab tests, and compare raw HTML with the rendered page. Use when someone asks about LCP, INP, CLS, PageSpeed, slow pages, or content that only appears after JavaScript runs."
+description: "Measure page speed and Core Web Vitals from real Chrome users and lab tests, find the scripts, tags and images that slow a page down, and compare raw HTML with the rendered page. Use when someone asks about LCP, INP, CLS, PageSpeed, slow pages, tracking scripts, or content that only appears after JavaScript runs."
 ---
 
 # Page speed check
@@ -13,6 +13,7 @@ Read field data first. Use the lab run to look for a cause.
 |---|---|---|
 | How do real users experience this page over time? | `site.cwv-history` | Google API key |
 | What does a lab test show now? | `site.pagespeed` | public web, Google key optional |
+| Which scripts, tags or images slow it down? | `site.slow-causes` | public web, Google key optional |
 | What appears only after JavaScript runs? | `site.render-compare` | public web |
 
 Run the fewest reports that answer the question. A report that lists

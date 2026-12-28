@@ -1632,6 +1632,15 @@
       "maxDepth": 2
     }
   },
+  "site.slow-causes": {
+    "name": "What slows this page down",
+    "question": "Which scripts, tags, images or videos make this page slow?",
+    "method": "Check one page per template, mobile first. Run it without block to get the causes. If the person wants proof, or a tag loads twice, tell them the browser test makes real visits, then run it with block set to trackers or to the host names they are deciding about. Script times come from one load, so trust the order more than the exact numbers. Before suggesting that a tag goes, find out which conversions it reports.",
+    "deliver": "Start with the one change that helps most. Then list each cause with what it costs, who probably owns it, and the fix in plain words. Give the comparison as two numbers, with and without the scripts. Name anything that must be checked before a tag is delayed or removed.",
+    "params": {
+      "url": "https://www.example.com/"
+    }
+  },
   "site.template-audit": {
     "name": "Programmatic page audit",
     "question": "Are your templated pages thin, duplicated or missing canonicals?",

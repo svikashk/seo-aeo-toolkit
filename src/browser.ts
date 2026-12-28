@@ -1,6 +1,11 @@
 import { lookup } from 'node:dns/promises'
 import ipaddr from 'ipaddr.js'
 import { GwgError } from './model.js'
+import {
+  type MeasuredLoad,
+  type MeasureOptions,
+  measureLoad,
+} from './speed-browser.js'
 
 /** One page rendered by a real browser engine. */
 export type RenderedPage = {
@@ -44,6 +49,8 @@ export type RenderOptions = {
 }
 export type Renderer = {
   render(url: string, options: RenderOptions): Promise<RenderedPage>
+  /** Time one load. Optional, so existing custom renderers keep working. */
+  measure?(url: string, options: MeasureOptions): Promise<MeasuredLoad>
   close(): Promise<void>
 }
 export type RendererFactory = () => Promise<Renderer>
@@ -249,6 +256,7 @@ export async function openRenderer(): Promise<Renderer> {
         await options.replay?.drain()
       }
     },
+    measure: (url, options) => measureLoad(browser, url, options, isPublicHost),
     async close() {
       await browser.close().catch(() => {})
     },

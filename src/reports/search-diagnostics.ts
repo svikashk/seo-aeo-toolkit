@@ -260,6 +260,25 @@ export async function latestCompleted(ctx: RunContext, latest: string) {
   }
 }
 
+const released =
+  /\breleased\b[^.]{0,120}\bon ((?:January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, \d{4})\b/i
+/**
+ * Google announces some updates weeks ahead. Such an incident opens on the day of the
+ * announcement, so its first day comes from the note about the release. Without that
+ * note there is no first day to compare.
+ */
+function firstDay(x: z.infer<typeof incident>) {
+  if (!x.updates?.some((u) => /pre[- ]?announc/i.test(u.text)))
+    return new Date(x.begin)
+  for (const u of x.updates) {
+    const day = released.exec(u.text)?.[1]
+    // Noon in California is the same calendar day in winter and in summer.
+    const date = day && new Date(`${day} 20:00 UTC`)
+    if (date && Number.isFinite(+date) && date >= new Date(x.begin)) return date
+  }
+  return null
+}
+
 /** One parser for the public picker and live report. Never rely on feed ordering. */
 export function completedRankingEvents(data: unknown, now: Date) {
   if (
@@ -279,9 +298,9 @@ export function completedRankingEvents(data: unknown, now: Date) {
     const parsed = incident.safeParse(item)
     if (!parsed.success) continue
     const x = parsed.data
-    if (x.updates?.some((u) => /pre[- ]?announc/i.test(u.text))) continue
-    const begin = new Date(x.begin),
+    const begin = firstDay(x),
       finish = new Date(x.end)
+    if (!begin) continue
     if (
       !Number.isFinite(+begin) ||
       !Number.isFinite(+finish) ||

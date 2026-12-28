@@ -51,7 +51,9 @@ check that finds nothing broken. Only a person at a terminal sees it.
 names count in any case, so language tags and dates on pages built with React or
 Next.js are found. Written schema markup keeps the author's name apart from the job
 title. Sentence lengths are right on pages that print no space between blocks. A full
-crawl shortens long link and picture lists instead of failing above 2 MB.
+crawl shortens long link and picture lists instead of failing above 2 MB. Google
+updates that were announced weeks ahead, such as the December 2026 core update, are
+no longer skipped once they have finished: they start on their release day.
 
 1. Review the replacement's implementation, evidence limits, license, README,
    privacy policy, and packed files. Run a live Google account and property smoke

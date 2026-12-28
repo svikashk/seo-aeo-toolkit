@@ -47,6 +47,12 @@ webflow.com, used to fail with a network error.
 The owner approved 0.7.4 on 2026-12-26. It adds one light line on stderr after a link
 check that finds nothing broken. Only a person at a terminal sees it.
 
+0.7.5 was prepared on 2026-12-28. It corrects how real websites are read. Attribute
+names count in any case, so language tags and dates on pages built with React or
+Next.js are found. Written schema markup keeps the author's name apart from the job
+title. Sentence lengths are right on pages that print no space between blocks. A full
+crawl shortens long link and picture lists instead of failing above 2 MB.
+
 1. Review the replacement's implementation, evidence limits, license, README,
    privacy policy, and packed files. Run a live Google account and property smoke
    test if Google reports will be part of the release promise. Automated tests

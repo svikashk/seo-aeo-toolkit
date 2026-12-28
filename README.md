@@ -91,7 +91,7 @@ you. [PRIVACY.md](PRIVACY.md#update-check) has the details.
 
 ## Build from source
 
-For the 0.7.4 source version described below, build from this repository:
+For the 0.7.5 source version described below, build from this repository:
 
 ```sh
 npm ci
@@ -103,7 +103,7 @@ npm pack
 Install the resulting archive in another project:
 
 ```sh
-npm install /absolute/path/to/getwickedgrowth-seo-0.7.4.tgz
+npm install /absolute/path/to/getwickedgrowth-seo-0.7.5.tgz
 npx --no-install gwg-seo --help
 npx --no-install gwg-seo audit https://www.example.com/
 ```

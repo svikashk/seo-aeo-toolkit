@@ -1,6 +1,6 @@
 import { setTimeout as pause } from 'node:timers/promises'
-import { parseHTML } from 'linkedom'
 import { CrawlSession, seedFromSitemaps } from '../crawl.js'
+import { parseDocument } from '../document.js'
 import { failure, GwgError, webUrl } from '../model.js'
 import type { NetworkOptions, ResponseData } from '../network.js'
 
@@ -130,7 +130,7 @@ export type JsonLdNode = Record<string, unknown> & { types: string[] }
 
 /** Parsed view of a fetched HTML document, bounded. */
 export function parsePage(response: ResponseData) {
-  const { document } = parseHTML(response.body)
+  const { document } = parseDocument(response.body)
   const base = response.url
   const abs = (href: string | null | undefined) => {
     try {
@@ -333,12 +333,13 @@ const BY = /^(?:(?:\p{L}+\s+){0,2}by|authors?)\b\s*:?\s*/iu
 // Two to five capitalized words, or a name in a script without capitals.
 const PERSON =
   /^(?:\p{Lu}[\p{L}\p{M}.'’-]*(?:\s(?:(?:de|del|della|der|den|van|von|da|di|dos|la|le|el|al|bin|ibn|y)\s){0,2}\p{Lu}[\p{L}\p{M}.'’-]*){1,4}|\p{Lo}[\p{Lo}\p{M}\s・·]{1,30})$/u
-// Capitalized interface text that can sit next to a name.
+// Capitalized interface text that can sit next to a name. "Read" is a label in
+// "Read more" and "5 min read", and a surname in "Ash Read".
 const LABEL =
-  /\b(?:about|all|articles?|authors?|bio|contributors?|editors?|follow|last|meet|more|posts?|profile|published|read|reviewed|share|subscribe|updated|view|writers?|written|checked)\b/i
+  /\b(?:about|all|articles?|authors?|bio|contributors?|editors?|follow|last|meet|more|posts?|profile|published|reviewed|share|subscribe|updated|view|writers?|written|checked)\b|\bread\s|\b(?:also|long|mins?|minutes?|must|quick)\s+read\b/i
 const AUTHOR_PATH =
   /(?:\/(?:authors?|writers?|contributors?|columnists?|reporters?|journalists?)|^\/by)\/[^/]+/i
-const OTHER_PEOPLE =
+export const OTHER_PEOPLE =
   '[class*="comment" i],[class*="testimonial" i],[class*="quote" i],[class*="related" i],blockquote'
 
 /** Names at the start of a line: "By Dana Reed, May 1" gives "Dana Reed". */
@@ -351,7 +352,7 @@ function leadingNames(value: string) {
 }
 
 /** Text between tags. React splits one line with empty comments, so join across them. */
-function* textLines(node: Node): Generator<string> {
+export function* textLines(node: Node): Generator<string> {
   let run = ''
   for (const child of node.childNodes) {
     if (child.nodeType === 3) run += child.textContent ?? ''
@@ -363,14 +364,54 @@ function* textLines(node: Node): Generator<string> {
   if (run.trim()) yield text(run, 200)
 }
 
-/** A name that has its own text, so a job title beside it is not read as part of it. */
-function nameIn(el: Element) {
+const AND = /^(?:,|(?:,\s*)?(?:&|and))$/i
+const AND_BEFORE = /^(?:,\s*(?:(?:&|and)\s+)?|(?:&|and)\s+)/i
+const AND_AFTER = /(?:,\s*(?:&|and)|,|\s(?:&|and))$/i
+
+/** Everyone named on the first line with a name. A job title on its own line is
+ * not part of the name. Names with a link each are joined by "and" or a comma,
+ * and a comma alone can also stand between a name and a job title. */
+function namesByLine(el: Element) {
+  const names: string[] = []
+  let first = 0
+  let joined = false
+  let and = false
   for (const line of textLines(el)) {
-    const name = CREDIT.test(line) ? '' : leadingNames(line)
-    if (name) return name
+    if (names.length && AND.test(line)) {
+      joined = true
+      and ||= line !== ','
+      continue
+    }
+    if (names.length && !joined && !AND_BEFORE.test(line)) break
+    const found = CREDIT.test(line)
+      ? ''
+      : leadingNames(line.replace(AND_BEFORE, '').replace(AND_AFTER, ''))
+    if (!found && names.length) break
+    if (found) names.push(...found.split(', '))
+    first ||= names.length
+    joined = AND_AFTER.test(line)
+    and ||= /(?:&|\band)$/i.test(line) || /^(?:,\s*)?(?:&|and)\s/i.test(line)
   }
-  return leadingNames(text(el.textContent, 120))
+  return and ? names : names.slice(0, first)
 }
+
+/** Everyone named in a byline. A box can say which of its lines is the name. */
+export function namesIn(el: Element) {
+  const names = namesByLine(el)
+  for (const marked of el.querySelectorAll(
+    '[itemprop="name"],[class~="fn"],[class*="name" i]',
+  )) {
+    const own = namesByLine(marked)
+    if (own[0] && !names.includes(own[0])) return own
+    if (own[0]) break
+  }
+  return names.length
+    ? names
+    : leadingNames(text(el.textContent, 120)).split(', ').filter(Boolean)
+}
+
+/** Names in the order the page shows them, as one line of text. */
+const nameIn = (el: Element) => namesIn(el).join(', ')
 
 /** "post-author", "authorName" and "c-byline" mark an author. "authority" and "photo-author" do not. */
 function marksAuthor(el: Element) {

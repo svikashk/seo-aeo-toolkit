@@ -178,6 +178,56 @@ test('site.crawl-save can recover from an oversized compact record without leavi
   )
   assert.equal(issues.data.total, 300)
 })
+test('site.crawl shortens link lists instead of failing when a large website exceeds the output limit', async (t) => {
+  const links = Array.from({ length: 300 }, (_, i) => ({
+    url: `${start}${i}`,
+    text: `Read more about subject number ${i}`,
+    nofollow: false,
+  }))
+  t.mock.method(CrawlSession.prototype, 'page', async (url) => ({
+    url,
+    status: 200,
+    canonicals: [url],
+    headings: ['Title'],
+    title: `Title of ${url}`,
+    description: '',
+    language: 'en',
+    wordCount: 300,
+    robots: [],
+    hreflang: [],
+    images: { total: 80, missingAlt: 0 },
+    imageSources: Array.from({ length: 80 }, (_, i) => `${start}${i}.png`),
+    structuredData: { types: [], invalidBlocks: 0, blocks: 0 },
+    bytes: 1000,
+    truncated: [],
+    redirects: [],
+    links,
+    findings: [
+      {
+        url,
+        code: 'description-missing',
+        severity: 'review',
+        observation: 'No description.',
+        verify: 'Read the page.',
+      },
+    ],
+  }))
+  const large = await run('site.crawl', { url: start, maxPages: 200 })
+  assert.equal(large.data.pages.length, 200)
+  assert.equal(large.findings.length, 200)
+  assert.equal(large.coverage.status, 'partial')
+  assert.match(
+    large.coverage.reasons.join(' '),
+    /2 MB output limit.*at most \d+ links.*site.internal-links/,
+  )
+  const lengths = new Set(large.data.pages.map((page) => page.links.length))
+  assert.equal(lengths.size, 1)
+  assert.ok([100, 50, 20].includes([...lengths][0]))
+  assert.ok(Buffer.byteLength(JSON.stringify(large, null, 2)) <= 2_000_000)
+  const small = await run('site.crawl', { url: start, maxPages: 5 })
+  assert.equal(small.data.pages[0].links.length, 300)
+  assert.doesNotMatch(small.coverage.reasons.join(' '), /output limit/)
+})
 test('site.finding-urls carries page-limit evidence through a zero-match filter and preserves method notes', async (t) => {
   const store = await temp(t)
   web(t, { '/': '<a href="/next">Next</a>', '/next': '<title>Course</title>' })

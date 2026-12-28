@@ -1,6 +1,6 @@
 ---
 name: internal-link-review
-description: "Find orphan pages, buried pages and missing internal links. Use when someone asks how pages link to each other, which pages need more internal links, or where to link to a priority page."
+description: "Find orphan pages, buried pages and missing internal links, and plan link tiers toward a money page. Use when someone asks how pages link to each other, which pages need more internal links, or where to link to a priority page."
 ---
 
 # Internal link review
@@ -14,6 +14,7 @@ Map the links that exist, then look at suggestions for the pages that matter to 
 | Which pages are orphaned or too deep? | `site.internal-links` | public web |
 | Where could we add a relevant link? | `site.link-suggestions` | public web |
 | Which pages collect the most link weight? | `site.link-equity` | local saved data |
+| Which pages should link up to a money page? | `site.link-tiers` | public web |
 
 Run the fewest reports that answer the question. A report that lists
 several sources may need only one of them; its description says which.

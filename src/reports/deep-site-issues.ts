@@ -359,4 +359,47 @@ export const issues: IssueEntry[] = [
     verify: 'Read the status meaning, fix the cause, and resubmit later.',
     falsePositives: '429 means slow down, not a permanent failure.',
   },
+  {
+    code: 'tier-link-missing',
+    meaning:
+      'A page that supports a money page has no followed link up to it, or to a tier 2 page in its group, in the body text.',
+    whyItMatters:
+      'Readers and crawlers reach the money page only through menus, which say little about how the two topics relate.',
+    verify:
+      'Open the page, read the suggested passage and look for an existing link. Add one only where a reader would follow it.',
+    falsePositives:
+      'Links added by JavaScript, a page grouped with the wrong money page, or a page that should stay separate.',
+  },
+  {
+    code: 'tier-down-links-heavy',
+    meaning:
+      'A page has more body links to lower-tier pages than the limit you set.',
+    whyItMatters:
+      'A long list of links to weaker pages competes with the one action the page exists for.',
+    verify:
+      'Read the list. Keep the links a reader needs and those marked onlyBodyLink, then review the rest.',
+    falsePositives:
+      'Directories, resource hubs and guides that are meant to send readers onward.',
+  },
+  {
+    code: 'money-page-unsupported',
+    meaning:
+      'No tier 2 page links to this money page from its body text, or no related page was found.',
+    whyItMatters:
+      'The page depends on menus and outside links, and its topic may have little supporting content.',
+    verify:
+      'Check that the crawl reached the related pages, then start with the tier 2 suggestions.',
+    falsePositives:
+      'A small crawl, or related pages that describe the topic in different words.',
+  },
+  {
+    code: 'money-page-unusable',
+    meaning:
+      'A money page you named returned an error, is noindex or names another page as canonical.',
+    whyItMatters: 'Links to it would support a page that cannot rank.',
+    verify:
+      'Request the URL signed out and check its status, robots rules and canonical.',
+    falsePositives:
+      'A temporary failure, or a page that is meant for ads and kept out of search on purpose.',
+  },
 ]

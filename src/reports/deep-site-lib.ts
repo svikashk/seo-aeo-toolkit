@@ -1,5 +1,5 @@
 import { SaxesParser } from 'saxes'
-import { CrawlSession, crawlCore } from '../crawl.js'
+import { type CrawlOptions, CrawlSession, crawlCore } from '../crawl.js'
 import type { Page } from '../html.js'
 import { type Finding, failure, GwgError, webUrl } from '../model.js'
 import { googleNoindex } from '../robots-directives.js'
@@ -211,7 +211,10 @@ export type AcquireInput = {
 export async function acquire(
   input: AcquireInput,
   ctx: RunContext,
-  keep: { keepText?: boolean; keepExtras?: boolean },
+  keep: Pick<
+    CrawlOptions,
+    'keepText' | 'keepExtras' | 'keepLinkContext' | 'skip'
+  >,
 ) {
   const reasons: string[] = []
   const notes = ['Fetched HTML only; JavaScript was not executed.']

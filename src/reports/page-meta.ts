@@ -2,8 +2,8 @@ import { combineRobots, parseRobotsRules } from '../robots-directives.js'
 
 export { combineRobots, parseRobotsRules } from '../robots-directives.js'
 
-import { parseHTML } from 'linkedom'
 import { CrawlSession } from '../crawl.js'
+import { parseDocument } from '../document.js'
 import { type Finding, report, webUrl } from '../model.js'
 import type { ResponseData } from '../network.js'
 import { finding } from './search-lib.js'
@@ -83,7 +83,7 @@ export function analyzeMeta(
   pageUrl: string,
   headers: Record<string, string> = {},
 ) {
-  const { document } = parseHTML(html)
+  const { document } = parseDocument(html)
   const clean = (v: string | null | undefined, max = 1000) =>
     (v ?? '').replace(/\s+/g, ' ').trim().slice(0, max)
   const titles = Array.from(document.querySelectorAll('title'))

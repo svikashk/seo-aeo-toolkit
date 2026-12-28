@@ -61,6 +61,9 @@ function mainTable(r: Report): {
   columns?: string[]
 } {
   const d = fields(r)
+  // The links to add are the work list; page tiers stay in JSON and evidence CSV.
+  if (r.id === 'site.link-tiers' && rows(d.suggestions))
+    return { key: 'suggestions', items: d.suggestions }
   if (r.id === 'setup.status' && d.mode === 'local' && rows(d.checks)) {
     const setup = record(d.setup) ? d.setup : {}
     return {

@@ -1501,6 +1501,21 @@
       "url": "https://www.example.com/"
     }
   },
+  "site.link-tiers": {
+    "name": "Internal link tiers",
+    "question": "Which pages should link up to my money page, and with what words?",
+    "method": "Ask which pages earn customers and which phrases each should be known for. Put the phrases in pageData. Add site for Search Console demand, and set audience to human if many queries read like prompts. Conversions or pipeline per page can go in value, in one unit. Above 500 pages, use exclude for sections that support no money page. Check the tier 2 list with the person before using any suggestion, then fix it with tier2Pages or exclude and run again.",
+    "deliver": "Start with body links into each money page now and after the plan. Then list up to ten upward links with source, target, anchor and the sentence to edit. Leave out any suggestion whose note says to skip it. Keep links down that readers need.",
+    "params": {
+      "moneyPages": ["https://www.example.com/pricing/"],
+      "pageData": [
+        {
+          "url": "https://www.example.com/pricing/",
+          "phrases": ["scheduling software pricing"]
+        }
+      ]
+    }
+  },
   "site.migration-check": {
     "name": "Validate a migration redirect map",
     "question": "Which old URLs reach their intended replacements in one permanent hop?",

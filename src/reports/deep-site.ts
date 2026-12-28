@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { largeId } from './crawl-large.js'
+import { withAudienceInput } from './deep-search-audience.js'
 import { canonicalReport } from './deep-site-canonical.js'
 import {
   freshnessReport,
@@ -8,6 +9,7 @@ import {
 } from './deep-site-content.js'
 import { hreflangReport } from './deep-site-hreflang.js'
 import { indexNowReport } from './deep-site-indexnow.js'
+import { linkTiersReport } from './link-tiers.js'
 import { returnStates, savedHreflang } from './saved-hreflang.js'
 import { day, define, site, url } from './shared.js'
 
@@ -201,6 +203,85 @@ export const reports = [
       .refine(needsScope, scopeMessage),
     run: (input, ctx) => linkSuggestionsReport(input, ctx),
   }),
+  withAudienceInput(
+    define({
+      id: 'site.link-tiers',
+      category: 'site',
+      requires: ['web'],
+      description:
+        'Plan internal links toward your money pages. Sorts related pages into tiers by search demand, page value and topic match, then lists the missing body links up to each money page with anchor text and the passage to edit, and pages that send too many links down. Menu and footer links are counted apart. Search Console is optional.',
+      schema: z.strictObject({
+        ...scope,
+        moneyPages: z
+          .array(url)
+          .min(1)
+          .max(10)
+          .describe('Tier 1: the pages that should earn customers'),
+        site: site.optional(),
+        startDate: day
+          .optional()
+          .describe('Defaults to 90 days ending 3 days ago, at most 490 days'),
+        endDate: day.optional(),
+        pageData: z
+          .array(
+            z.strictObject({
+              url,
+              impressions: z.number().min(0).max(1e12).optional(),
+              value: z.number().min(0).max(1e12).optional(),
+              phrases: z
+                .array(z.string().trim().min(2).max(100))
+                .min(1)
+                .max(10)
+                .optional(),
+            }),
+          )
+          .min(1)
+          .max(2000)
+          .optional()
+          .describe(
+            'What you know per page. value can be conversions or pipeline, in one unit. impressions replaces site. phrases are tried first as anchor text.',
+          ),
+        tier2Pages: z
+          .array(url)
+          .min(1)
+          .max(50)
+          .optional()
+          .describe('Pages you want in tier 2 whatever their score'),
+        tier2PerMoneyPage: z
+          .number()
+          .int()
+          .min(1)
+          .max(50)
+          .optional()
+          .describe('Default: a quarter of the group, from 2 to 10'),
+        exclude: z
+          .array(z.string().min(1).max(4096))
+          .min(1)
+          .max(50)
+          .optional()
+          .describe(
+            'URLs or path patterns to leave unread, such as /careers/*',
+          ),
+        minSimilarity: z
+          .number()
+          .min(0)
+          .max(1)
+          .optional()
+          .describe('Topic match needed to place a page, default 0.15'),
+        maxDownLinks: z
+          .number()
+          .int()
+          .min(0)
+          .max(400)
+          .optional()
+          .describe(
+            'Body links to lower tiers before a page is flagged, default 10',
+          ),
+        maxSuggestions: z.number().int().min(1).max(500).optional(),
+      }),
+      run: (input, ctx) => linkTiersReport(input, ctx),
+    }),
+  ),
   define({
     id: 'site.indexnow',
     category: 'site',

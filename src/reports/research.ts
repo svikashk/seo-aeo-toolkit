@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
-import { parseHTML } from 'linkedom'
 import { z } from 'zod'
 import { CrawlSession } from '../crawl.js'
+import { parseDocument } from '../document.js'
 import { inspectHtml } from '../html.js'
 import { failure, GwgError, type Report, report, webUrl } from '../model.js'
 import { ahrefs, requirePaidAhrefs } from '../providers/ahrefs.js'
@@ -1142,7 +1142,7 @@ const mentions = define({
         // Keep the shared link and base-URL rules. The shared textContent
         // extraction joins adjacent headings, which loses word boundaries.
         // Reparse the same bounded response locally, without a second request.
-        const { document } = parseHTML(response.body)
+        const { document } = parseDocument(response.body)
         for (const el of document.querySelectorAll(
           'script,style,noscript,template,[hidden]',
         ))

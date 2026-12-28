@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { listReports, runReport, searchConsoleAi } from '../dist/index.js'
+import {
+  listReports,
+  renderReport,
+  runReport,
+  searchConsoleAi,
+} from '../dist/index.js'
 
 const S = 'https://ex.com/'
 const P = (path) => `https://ex.com${path}`
@@ -214,4 +219,60 @@ test('analyzeAiFeatures merges duplicate page rows and compares an exported prev
   assert.equal(a.topPages[0].ai.impressions, 400)
   assert.equal(a.topPages[0].aiShareOfImpressions, 0.1)
   assert.equal(a.declining[0].aiClicksChangePct, -62.5)
+})
+
+test('compareWeb adds one previous Web request and reconciles gains and losses on four matched lists', async () => {
+  const log = []
+  const r = await runReport(
+    'search.ai-features',
+    { site: S, compareWeb: true },
+    ctx(makeFetch(log)),
+  )
+  assert.equal(log.length, 5)
+  assert.equal(r.data.requests, 5)
+  assert.equal(log[4].startDate, '2026-10-10')
+  assert.equal(log[4].scope, undefined)
+  const split = r.data.clickChanges
+  assert.equal(split.matched, 3)
+  assert.equal(split.missing, 1)
+  assert.deepEqual(
+    split.pages.map((p) => p.change),
+    [
+      { web: 20, ai: 5, remainingWeb: 15 },
+      { web: 10, ai: -1, remainingWeb: 11 },
+      { web: -5, ai: -9, remainingWeb: 4 },
+    ],
+  )
+  assert.match(renderReport(r, 'csv'), /remainingWebChange/)
+  assert.match(renderReport(r, 'markdown'), /Change in clicks by page/)
+})
+test('previous Web failure preserves the AI results and no prior window makes no prior requests', async () => {
+  const log = []
+  const get = makeFetch(log)
+  const r = await runReport(
+    'search.ai-features',
+    { site: S, compareWeb: true },
+    ctx(async (url, init) => {
+      const b = JSON.parse(init.body)
+      if (!b.scope && b.startDate === '2026-10-10')
+        return Response.json({}, { status: 403 })
+      return get(url, init)
+    }),
+  )
+  assert.equal(r.data.clickChanges, null)
+  assert.equal(r.data.totals.ai.clicks, 65)
+  assert.deepEqual(r.data.failedSources, ['Previous Web pages'])
+  const start = []
+  const early = await runReport(
+    'search.ai-features',
+    {
+      site: S,
+      compareWeb: true,
+      startDate: '2026-05-18',
+      endDate: '2026-05-28',
+    },
+    ctx(makeFetch(start)),
+  )
+  assert.equal(early.data.clickChanges, null)
+  assert.ok(start.every((b) => b.startDate === '2026-05-18'))
 })

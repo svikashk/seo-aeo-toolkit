@@ -70,6 +70,41 @@ A third fixture requested three answers. One returned without evidence of a sear
 
 > Use @getwickedgrowth/seo to run ai.visibility-score on my existing snapshot ID. Ask for the ID if missing. Report expected, received and eligible answers by provider where available. Separate text mentions, attributable citations and verified destinations. Show each rate with its denominator and identify withheld rates. Treat model-only observations separately from search. Do not run fresh provider calls, spend money or assume referral traffic.
 
+## Did the answer cite the page it returned?
+
+```sh
+gwg-seo reports run ai.visibility-score --params '{"snapshot":"snapshot-123-example","sourceReview":true}'
+```
+
+I tested a fictional guide that appeared in four complete search replies to
+the same question. One reply cited the guide. One cited two other sites. Two
+left its citation status unknown because annotations were missing or a link
+went through a redirect. I could inspect one clear case where the answer
+cited other pages. Counting three misses would have overstated the evidence.
+
+The review runs offline. Choose a snapshot with a brand domain and provider
+search evidence. Start with `sourceReview.groups`, one per provider and
+question. On a neutral question, check how many answers disclosed search
+wording and how many included the brand name or domain in any disclosed
+phrase. Limited traces can omit names. The API can return queries in any
+order. A name in a query cannot tell us when an assistant learned it.
+
+Check `withDirectSources` and `unresolved` before inspecting URLs. An answer
+can have both direct and unresolved retrievals. A page gets one observation
+per answer that returned its direct URL. The report lists up to three brand
+pages per group, ordered by the number of answers citing only other URLs,
+then retrieval count. Read `samples.otherUrlsOnly` in the saved run. Look for
+the fact the answer attributed to each source. `otherHosts` lists up to three
+hosts by answer count and can include another page on your own site.
+
+The comparison ignores fragments and keeps paths and query strings distinct.
+The display hides query strings. Use `firstSeen.sample` and the zero-based
+`firstSeen.sourceIndex` in that answer's retrieved sources to inspect the
+original privately. A provider can omit sources. This comparison cannot prove
+a page loaded, explain why a citation appeared or measure a visit. Manual
+answers have no provider search evidence. The separate review worksheet takes
+precedence in CSV if you also request `review`. Use JSON for both tables.
+
 ## Decide which prompt to investigate
 
 Assign relative business priority before reviewing the results. For example, use a higher weight for prompts that match questions on qualified sales calls. Use a consistent scale and keep a record of why you chose it. The report accepts up to 25 distinct exact prompt texts with numeric values from 0 through 1,000,000,000. It trims outer whitespace, preserves case and rejects duplicate or unknown prompts. An explicit zero remains zero. A missing weight stays null. The report never sends these weights to model providers or adds them to the reusable answer snapshot. A saved analysis can include them.

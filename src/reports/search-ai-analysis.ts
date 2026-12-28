@@ -1,4 +1,5 @@
 import { type Finding, GwgError, integer } from '../model.js'
+import { clickSplit } from './search-click-split.js'
 import { finding, median, pct } from './search-lib.js'
 import { daysBetween, pctChange, round } from './shared.js'
 
@@ -17,6 +18,8 @@ export type AiFeaturesInput = {
   ai: PageMetrics[]
   previousAi?: PageMetrics[] | null
   overall?: PageMetrics[] | null
+  /** Opt into matched click changes with a previous Web export and explicit periods. */
+  previousOverall?: PageMetrics[] | null
   daily?: DayMetrics[] | null
   minImpressions?: number
   limit?: number
@@ -27,9 +30,15 @@ export type AiFeaturesInput = {
     current: Period
     previous?: Period | null
     overall?: Period | null
+    previousOverall?: Period | null
   }
   /** A row cap can remove URLs from a total while leaving matched page rows useful. */
-  capped?: { ai?: boolean; previousAi?: boolean; overall?: boolean }
+  capped?: {
+    ai?: boolean
+    previousAi?: boolean
+    overall?: boolean
+    previousOverall?: boolean
+  }
 }
 
 function validDay(value: string) {
@@ -192,6 +201,31 @@ export function analyzeAiFeatures(input: AiFeaturesInput) {
     warnings.push(
       'Web window missing or different dates or scope. No AI shares calculated.',
     )
+  const requested = input.previousOverall !== undefined
+  const priorWeb = byPage(input.previousOverall)
+  let clickChanges = null
+  if (requested) {
+    if (
+      periods &&
+      compare &&
+      denominator &&
+      priorWeb.size &&
+      now.size &&
+      validPeriod(periods.previous) &&
+      matches(periods.previous, periods.previousOverall, false)
+    ) {
+      total(priorWeb)
+      clickChanges = clickSplit(now, before, all, priorWeb, limit)
+      if (clickChanges.missing || clickChanges.inconsistent)
+        warnings.push(
+          'Click changes omit URLs with missing rows or AI counts above Web. Check the four page exports before interpreting a missing URL.',
+        )
+    } else {
+      warnings.push(
+        'Click changes require matching Web and AI page data in both periods. Check dates, property, filters and coverage.',
+      )
+    }
+  }
   const previousOnly = compare
     ? [...before.keys()].filter((page) => !now.has(page)).length
     : null
@@ -222,7 +256,12 @@ export function analyzeAiFeatures(input: AiFeaturesInput) {
       'AI counts exceed corresponding Web counts. Check dates, filters, duplicate rows and report scope. Affected shares were withheld.',
     )
   const capped = input.capped ?? {}
-  if (capped.ai || capped.previousAi || capped.overall)
+  if (
+    capped.ai ||
+    capped.previousAi ||
+    capped.overall ||
+    capped.previousOverall
+  )
     warnings.push(
       'A row cap was reached. Affected aggregate comparisons are withheld. Tables and medians describe the supplied rows only.',
     )
@@ -420,6 +459,7 @@ export function analyzeAiFeatures(input: AiFeaturesInput) {
     })
   }
   return {
+    ...(requested ? { clickChanges } : {}),
     ...(input.exportPages ? { pageEvidence: exportRows() } : {}),
     warnings,
     coverageDetails: {
@@ -440,6 +480,7 @@ export function analyzeAiFeatures(input: AiFeaturesInput) {
         ai: !!capped.ai,
         previousAi: !!capped.previousAi,
         overall: !!capped.overall,
+        ...(requested ? { previousOverall: !!capped.previousOverall } : {}),
       },
     },
     unmatched: { previousOnly, currentOnly },

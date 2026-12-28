@@ -13,7 +13,7 @@ Access it can use: Search Console.
 
 ## Before you run it
 
-Inspect which Google AI feature data the selected property actually returns. Compare page clicks and impressions at the available granularity. Keep aggregated feature evidence separate from direct samples of assistant answers, GA4 referral sessions and individual citations.
+Inspect which Google AI feature data the selected property actually returns. Compare page clicks and impressions at the available granularity. Set compareWeb to true to split click changes across two periods. Check missing and inconsistent URLs before quoting the difference. Keep aggregated feature evidence separate from direct samples of assistant answers, GA4 referral sessions and individual citations.
 
 ## Inputs
 
@@ -22,11 +22,13 @@ Inspect which Google AI feature data the selected property actually returns. Com
 | `site` | yes | Search Console property: https://example.com/ or sc-domain:example.com |
 | `startDate` | no | Defaults to 28 days ending 3 days ago |
 | `endDate` | no | Text. |
+| `compareWeb` | no | Also read the previous Web window. Split each matched page’s click change into Google AI and remaining Web clicks. |
 | `exportPages` | no | Include a bounded pageEvidence batch across the observed AI periods. Reuse pageExport.nextCursor with identical inputs for more. |
 | `pageCursor` | no | Continuation from this report. Requires exportPages. Re-reads Google and refuses changed evidence. |
 | `maxRows` | no | Maximum page rows per scope and window (default 5000) |
 | `minImpressions` | no | AI impressions a page needs before it is judged (default 50) |
-| `limit` | no | Maximum items per ranked table (default 25), subject to the output safety limit. |
+
+`describe` lists 1 more optional input.
 
 ## Run it
 

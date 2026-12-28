@@ -54,7 +54,7 @@ out of process arguments and shell history. It does not authorize sharing the ou
 
 ## Install
 
-Install the latest published npm release in the project where you want to use the CLI, library, or MCP server. Check the installed version before following a version-specific example. The [installation guide](https://www.getwickedgrowth.com/seo/installation/) covers the public package. The examples below target version 0.7.3.
+Install the latest published npm release in the project where you want to use the CLI, library, or MCP server. Check the installed version before following a version-specific example. The [installation guide](https://www.getwickedgrowth.com/seo/installation/) covers the public package. The examples below target version 0.10.0.
 
 ```sh
 npm install @getwickedgrowth/seo@latest
@@ -91,7 +91,7 @@ you. [PRIVACY.md](PRIVACY.md#update-check) has the details.
 
 ## Build from source
 
-For the 0.9.0 source version described below, build from this repository:
+For the 0.10.0 source version described below, build from this repository:
 
 ```sh
 npm ci
@@ -103,7 +103,7 @@ npm pack
 Install the resulting archive in another project:
 
 ```sh
-npm install /absolute/path/to/getwickedgrowth-seo-0.9.0.tgz
+npm install /absolute/path/to/getwickedgrowth-seo-0.10.0.tgz
 npx --no-install gwg-seo --help
 npx --no-install gwg-seo audit https://www.example.com/
 ```
@@ -612,6 +612,8 @@ gwg-seo reports run ai.citations --params '{"snapshots":["snapshot-123-example"]
 gwg-seo reports run ai.fact-check --params '{"snapshot":"snapshot-123-example","facts":[{"claim":"Acme founding year","correct":"2021","keywords":["founded"],"source":"2026 company profile"}]}'
 gwg-seo reports run ai.prompt-changes --params '{"snapshot":"snapshot-123-example","changedAt":"2026-12-01T12:00:00Z"}'
 ```
+
+To [compare retrieved pages with citations in the same answer](docs/ai-commercial.md#did-the-answer-cite-the-page-it-returned), pass `sourceReview: true` with a saved snapshot to `ai.visibility-score`. To [split changes in Google Web clicks](docs/search-ai.md#which-clicks-changed), pass `compareWeb: true` to `search.ai-features`.
 
 For [citation history](docs/citation-ledger.md), compare the same prompts across saved runs. A host and path group can contain several products. Supply a public `targetPage` to compare the full address against previously checked destinations. Read `targetVerification` separately from `pages[].pathTrend`. Ambiguous paths and incomplete GA4 totals stay in `referrals.withheld`. A path match cannot attribute a visit to a prompt.
 

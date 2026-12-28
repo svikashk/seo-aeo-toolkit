@@ -201,6 +201,36 @@ function mainTable(r: Report): {
         : [{ page: null, ...info }],
     }
   }
+  if (r.id === 'search.ai-features' && record(d.clickChanges)) {
+    const split = d.clickChanges
+    const items: Row[] = rows(split.pages) ? split.pages : [{}]
+    return {
+      key: 'Change in clicks by page',
+      items: items.map((row) => {
+        const change = record(row.change) ? row.change : {}
+        const before = record(row.previous) ? row.previous : {}
+        const after = record(row.current) ? row.current : {}
+        return {
+          page: row.page,
+          webChange: change.web,
+          aiChange: change.ai,
+          remainingWebChange: change.remainingWeb,
+          previousWeb: before.web,
+          currentWeb: after.web,
+          previousAi: before.ai,
+          currentAi: after.ai,
+          previousRemainingWeb: before.remainingWeb,
+          currentRemainingWeb: after.remainingWeb,
+          matched: split.matched,
+          missing: split.missing,
+          inconsistent: split.inconsistent,
+          currentWindow: d.window,
+          previousWindow: d.previousWindow,
+          coverage: r.coverage.status,
+        }
+      }),
+    }
+  }
   if (
     r.id === 'search.update-impact' &&
     record(d.windowComparison) &&
@@ -565,6 +595,40 @@ function mainTable(r: Report): {
         ...traceColumns(d, row),
       })),
     }
+  if (
+    r.id === 'ai.visibility-score' &&
+    record(d.sourceReview) &&
+    rows(d.sourceReview.groups)
+  ) {
+    return {
+      key: 'Retrieved pages and citations in the same answer',
+      items: d.sourceReview.groups.flatMap((g) => {
+        const queries = record(g.queries) ? g.queries : {}
+        const pages: Row[] = rows(g.pages) ? g.pages : [{}]
+        return pages.map((p) => ({
+          provider: g.provider,
+          prompt: g.prompt,
+          page: p.page ?? null,
+          retrieved: p.retrieved ?? null,
+          cited: p.cited ?? null,
+          otherUrlsOnly: p.otherUrlsOnly ?? null,
+          unknown: p.unknown ?? null,
+          promptScope: g.promptScope,
+          planned: g.planned,
+          observed: g.observed,
+          disclosed: queries.disclosed,
+          named: queries.named,
+          limited: queries.limited,
+          withDirectSources: g.withDirectSources,
+          unresolved: g.unresolved,
+          distinctBrandPages: g.distinctBrandPages,
+          samples: p.samples,
+          otherHosts: p.otherHosts,
+          firstSeen: p.firstSeen,
+        }))
+      }),
+    }
+  }
   if (r.id === 'ai.visibility-score' && rows(d.scorecard)) {
     const groups = scopeRows(d)
     return {
@@ -1104,6 +1168,10 @@ const title = (key: string) =>
 function highlights(value: Report) {
   const d = fields(value)
   const items: string[] = []
+  if (value.id === 'search.ai-features' && record(d.clickChanges))
+    items.push(text(d.clickChanges.scope))
+  if (value.id === 'ai.visibility-score' && record(d.sourceReview))
+    items.push(text(d.sourceReview.method))
   if (value.id === 'search.ai-features' && record(d.pageExport)) {
     const e = d.pageExport
     items.push(

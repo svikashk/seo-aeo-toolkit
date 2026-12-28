@@ -55,6 +55,12 @@ crawl shortens long link and picture lists instead of failing above 2 MB. Google
 updates that were announced weeks ahead, such as the December 2026 core update, are
 no longer skipped once they have finished: they start on their release day.
 
+The owner approved 0.8.0 on 2026-12-28. It adds two reports, 151 in total.
+`site.link-tiers` plans internal links toward money pages; its Search Console input is
+verified against fixtures only. `site.slow-causes` names the scripts, tags, images and
+videos that slow a page down. It was checked with live PageSpeed answers and a real
+browser, and its optional browser test needs Playwright.
+
 1. Review the replacement's implementation, evidence limits, license, README,
    privacy policy, and packed files. Run a live Google account and property smoke
    test if Google reports will be part of the release promise. Automated tests

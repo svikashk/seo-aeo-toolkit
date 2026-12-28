@@ -282,16 +282,17 @@ I also tested the HubSpot reader on an authorized small cohort. The contact sear
 - [Local edit approval, Markdown tickets, regression gates and CDN logs](docs/review.md)
 - [Disk-backed crawls, limits and a crash recovery test](docs/large-crawl.md)
 - [Plan internal links toward a money page](docs/link-tiers.md)
+- [Find the scripts and images that slow a page down](docs/slow-causes.md)
 
 ## Implemented reports
 
-150 reports. `Needs` lists what a report uses: `web` (public
+151 reports. `Needs` lists what a report uses: `web` (public
 HTTP fetches, no key), `google-search-console` / `google-analytics` (your Google
 identity), `bing-webmaster`, `dataforseo`, `ahrefs`, `llm`, `pagespeed` and `google-api-key` (your own provider
 keys), `hubspot` and `salesforce` (alternative read-only CRM inputs, both optional with an offline export), `snapshots` (local storage) and `local-file` (operator-approved file reads).
 `gwg-seo reports list` prints the same catalog as JSON.
 
-### Site and crawl (47)
+### Site and crawl (48)
 
 | ID | Needs | What it does |
 | --- | --- | --- |
@@ -339,6 +340,7 @@ keys), `hubspot` and `salesforce` (alternative read-only CRM inputs, both option
 | `site.seo-audit` | web | A scored SEO audit of a site from one URL: crawls a small sample of pages and checks indexing, titles and descriptions, headings, thin pages, status codes, redirects, structured data, the sitemap, and search and AI crawler access, with a 0 to 100 score, a score per area, and the fixes worth the most points. |
 | `site.sitemap` | web | Parse a single XML sitemap or index with bounded entries. Does not fetch listed URLs. |
 | `site.sitemap-generate` | web | Build an XML sitemap from crawled HTTP 200 HTML pages with no detected noindex and either no canonical or a single self-canonical. Include declared modification dates and explain exclusions. |
+| `site.slow-causes` | pagespeed | Find what makes one page slow: the scripts that hold it up, the heaviest services, tags loaded twice, videos downloaded early and a main image set to load late. Uses one Google PageSpeed test. Optional block list compares loads with and without chosen scripts in a local browser (Playwright, about 80 seconds) and traces what loads each repeated tag. |
 | `site.template-audit` | web | Audit programmatic (templated) pages: group by URL template, detect near-duplicate text, thin pages, duplicate descriptions, and missing canonicals. |
 | `site.tls` | web | Inspect a host’s TLS certificate with one handshake: issuer, names covered and whether the host matches, validity dates and days to expiry, chain trust, protocol and cipher, plus whether http:// redirects to https://. |
 | `site.url-batch` | web | Audit a list of up to 100 URLs (titles, canonicals, directives, headings, images, JSON-LD) with robots and per-host pacing. Fetched HTML only. |
@@ -540,9 +542,9 @@ written into reports. `setup.status` shows which keys are present without printi
 
 | Variable | Provider | Reports | Cost |
 | --- | --- | --- | --- |
-| `PAGESPEED_API_KEY` | Google PageSpeed Insights | `site.pagespeed` | Free; the keyless quota is often exhausted, so set a key |
+| `PAGESPEED_API_KEY` | Google PageSpeed Insights | `site.pagespeed`, `site.slow-causes` | Free; the keyless quota is often exhausted, so set a key |
 | `BING_WEBMASTER_API_KEY` | Bing Webmaster Tools | `bing.*` | Free |
-| `GOOGLE_API_KEY` | Google Cloud API key with the Chrome UX Report API and Knowledge Graph Search API enabled | `site.cwv-history`, `ai.entity-graph`; fallback for `site.pagespeed` | Free within Google's quotas |
+| `GOOGLE_API_KEY` | Google Cloud API key with the Chrome UX Report API and Knowledge Graph Search API enabled | `site.cwv-history`, `ai.entity-graph`; fallback for `site.pagespeed` and `site.slow-causes` | Free within Google's quotas |
 | `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` | DataForSEO | `keywords.*` (except `keywords.lists`), `competitors.*`, `local.*` and `links.*` provider paths | Paid per request |
 | `AHREFS_API_KEY` | Ahrefs | `competitors.top-pages`, `links.referring-domains` with `provider: "ahrefs"` | API units |
 | `INDEXNOW_KEY` | IndexNow | `site.indexnow` | Free; key file must be hosted on your site |
@@ -644,6 +646,11 @@ Rendering uses a fresh headless Chromium profile, blocks private network
 destinations unless `--allow-private` is set, respects robots.txt for the page,
 and caps time, requests, and pages. Without Playwright the report returns
 `RENDERER_MISSING`.
+
+`site.slow-causes` uses the same browser when you pass `block`, to time a page
+with and without chosen scripts. [Its guide](docs/slow-causes.md) covers what the
+numbers mean. Without Playwright it still reports what Google’s test shows. Run
+`node scripts/verify-slow-causes.mjs` to check the timing on a local fixture.
 
 ## How query wording affects a comparison
 

@@ -31,6 +31,7 @@ import { reports as searchGsc } from './reports/search-gsc.js'
 import type { ReportDefinition, RunContext } from './reports/shared.js'
 import { reports as siteAudit } from './reports/site-audit.js'
 import { reports as identifiers } from './reports/site-identifiers.js'
+import { reports as slowCauses } from './reports/slow-causes.js'
 import { reports as technical } from './reports/technical.js'
 
 export type { Category, Requirement, RunContext } from './reports/shared.js'
@@ -65,6 +66,7 @@ for (const definition of [
   ...schemaGenerate,
   ...identifiers,
   ...pageChecks,
+  ...slowCauses,
 ]) {
   if (catalog.has(definition.id))
     throw new Error(`Duplicate report id ${definition.id}`)

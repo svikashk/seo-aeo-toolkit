@@ -91,11 +91,12 @@ export const JOBS = {
     'Valid markup makes a page eligible for a rich result. Google decides whether to show one. Never add ratings, prices or facts the page does not show.',
   ],
   'page-speed-check': [
-    'Measure page speed and Core Web Vitals from real Chrome users and lab tests, and compare raw HTML with the rendered page. Use when someone asks about LCP, INP, CLS, PageSpeed, slow pages, or content that only appears after JavaScript runs.',
+    'Measure page speed and Core Web Vitals from real Chrome users and lab tests, find the scripts, tags and images that slow a page down, and compare raw HTML with the rendered page. Use when someone asks about LCP, INP, CLS, PageSpeed, slow pages, tracking scripts, or content that only appears after JavaScript runs.',
     'Read field data first. Use the lab run to look for a cause.',
     [
       ['How do real users experience this page over time?', 'site.cwv-history'],
       ['What does a lab test show now?', 'site.pagespeed'],
+      ['Which scripts, tags or images slow it down?', 'site.slow-causes'],
       ['What appears only after JavaScript runs?', 'site.render-compare'],
     ],
     'Field data needs enough Chrome traffic. No data means unknown, and says nothing about whether the page is fast. Keep page and whole-site figures apart.',

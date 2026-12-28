@@ -7,7 +7,7 @@ const robotsParser: typeof import('robots-parser').default = createRequire(
 
 import { SaxesParser } from 'saxes'
 import { inspectHtml, type Page } from './html.js'
-import { failure, GwgError, integer, report, webUrl } from './model.js'
+import { failure, fits, GwgError, integer, report, webUrl } from './model.js'
 import { Network, type NetworkOptions, type ResponseData } from './network.js'
 
 export type CrawlOptions = NetworkOptions & {
@@ -202,6 +202,34 @@ export async function auditPage(options: CrawlOptions) {
 }
 export async function crawlSite(options: CrawlOptions) {
   return (await crawlCore(options)).result
+}
+/** Keep a large crawl inside the output limit. Every page, status, title and
+ * finding stays. Only the lists of links and pictures on each page get shorter. */
+export function fitCrawl(result: Awaited<ReturnType<typeof crawlSite>>) {
+  if (fits(result)) return result
+  for (const keep of [100, 50, 20, 5, 0]) {
+    const shorter = {
+      ...result,
+      coverage: {
+        ...result.coverage,
+        status: 'partial' as const,
+        reasons: [
+          ...result.coverage.reasons,
+          `The full crawl exceeds the 2 MB output limit, so each page lists at most ${keep} links and ${keep} pictures. Pages, status codes, titles and findings are complete. Use site.internal-links for links between pages, or site.crawl-large for a disk-backed crawl.`,
+        ],
+      },
+      data: {
+        ...result.data,
+        pages: result.data.pages.map((page) => ({
+          ...page,
+          links: page.links.slice(0, keep),
+          imageSources: page.imageSources.slice(0, keep),
+        })),
+      },
+    }
+    if (fits(shorter)) return shorter
+  }
+  return result
 }
 /** Crawl and also return the sitemap URLs used as seeds (for orphan checks). */
 export async function crawlCore(options: CrawlOptions) {

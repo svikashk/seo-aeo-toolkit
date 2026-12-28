@@ -1,6 +1,6 @@
-import { parseHTML } from 'linkedom'
 import { SaxesParser } from 'saxes'
 import { CrawlSession } from '../crawl.js'
+import { parseDocument } from '../document.js'
 import { type Finding, failure, GwgError, report, webUrl } from '../model.js'
 import { imageDimensions } from './page-social.js'
 import { finding } from './search-lib.js'
@@ -270,7 +270,7 @@ export async function favicon(
     out.coverage.status = 'unavailable'
     return out
   }
-  const { document } = parseHTML(response.body)
+  const { document } = parseDocument(response.body)
   let base = response.url
   const href = document.querySelector('base[href]')?.getAttribute('href')
   if (href)

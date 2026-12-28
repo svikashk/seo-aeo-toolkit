@@ -1,4 +1,4 @@
-import { parseHTML } from 'linkedom'
+import { parseDocument } from './document.js'
 import { httpAlternates } from './hreflang-links.js'
 import { type LinkContext, linkContext, linkRegion } from './link-context.js'
 import { type Finding, webUrl } from './model.js'
@@ -51,7 +51,7 @@ export function inspectHtml(
     keepLinkContext?: boolean
   } = {},
 ): Page {
-  const { document } = parseHTML(response.body)
+  const { document } = parseDocument(response.body)
   const text = (value: string | null | undefined, max = 500) =>
     (value ?? '').replace(/\s+/g, ' ').trim().slice(0, max)
   const title = text(document.querySelector('title')?.textContent)

@@ -19,6 +19,10 @@ export type CrawlOptions = NetworkOptions & {
   keepText?: boolean
   /** Keep JSON-LD objects, date signals and subheadings (programmatic use only). */
   keepExtras?: boolean
+  /** Keep link regions and unlinked passages (programmatic use only). */
+  keepLinkContext?: boolean
+  /** Leave a discovered URL unread (programmatic use only). */
+  skip?: (url: string) => boolean
 }
 // A missing or inaccessible robots file supplies no crawl directives.
 // Treat rate limits and transient client failures as a reason to back off.
@@ -133,7 +137,10 @@ export class CrawlSession {
   async page(
     url: string,
     origin: string,
-    options: { keepText?: boolean; keepExtras?: boolean } = {},
+    options: Pick<
+      CrawlOptions,
+      'keepText' | 'keepExtras' | 'keepLinkContext'
+    > = {},
   ) {
     return inspectHtml(await this.html(url, origin), options)
   }
@@ -257,7 +264,11 @@ export async function crawlCore(options: CrawlOptions) {
     ? await seedFromSitemaps(session, start, origin, reasons)
     : { sitemaps: [] as string[], urls: [] as string[] }
   for (const seed of sitemapSeeds.urls)
-    if (!discovered.has(seed) && discovered.size < 2000) {
+    if (
+      !discovered.has(seed) &&
+      discovered.size < 2000 &&
+      !options.skip?.(seed)
+    ) {
       discovered.add(seed)
       queue.push({ url: seed, depth: 1 })
     }
@@ -270,6 +281,7 @@ export async function crawlCore(options: CrawlOptions) {
       const page = await session.page(item.url, origin, {
         keepText: options.keepText,
         keepExtras: options.keepExtras,
+        keepLinkContext: options.keepLinkContext,
       })
       completed.add(item.url)
       if (completed.has(page.url) && item.url !== page.url) continue
@@ -285,7 +297,8 @@ export async function crawlCore(options: CrawlOptions) {
         if (
           new URL(link.url).origin !== origin ||
           discovered.has(link.url) ||
-          link.nofollow
+          link.nofollow ||
+          options.skip?.(link.url)
         )
           continue
         if (item.depth >= maxDepth) {

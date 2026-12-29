@@ -1,0 +1,24 @@
+{
+  "name": "gwg-seo",
+  "displayName": "GWG SEO",
+  "version": "1.0.0",
+  "description": "Check a public website for SEO and AI search problems, and get a short list of fixes with the evidence behind each one.",
+  "author": {
+    "name": "Get Wicked Growth",
+    "url": "https://www.getwickedgrowth.com"
+  },
+  "homepage": "https://www.getwickedgrowth.com/seo/setup/",
+  "repository": "https://github.com/svikashk/seo-aeo-toolkit",
+  "license": "Apache-2.0",
+  "keywords": [
+    "seo",
+    "aeo",
+    "ai-search",
+    "technical-seo",
+    "site-audit",
+    "robots-txt",
+    "structured-data"
+  ],
+  "logo": "./.claude-plugin/icon.png",
+  "mcpServers": "./mcp.json"
+}

@@ -8,13 +8,23 @@ and include the limits of the acquired evidence.
 
 Requires Node.js 22.19 or newer. Public HTML audits need no account or API key.
 
-To use it from Claude Code, Codex, Grok Build or another agent, add the skill:
+For a public site check without a terminal, [connect Claude or ChatGPT](https://www.getwickedgrowth.com/seo/setup/).
+The [Claude Code and Grok Build plugin](plugins/gwg-seo/) includes the hosted
+MCP connection and three skills. The [Markdown index](https://www.getwickedgrowth.com/seo/llms.txt)
+lists reports by question and flags which ones need the local toolkit.
+
+To use the local skill in Claude Code, Codex, Grok Build, Hermes Agent or OpenClaw,
+use Node.js 22.20 or newer for the [skills.sh installer](https://www.skills.sh/svikashk/seo-aeo-toolkit/seo-aeo-toolkit):
 
 ```sh
 npx skills add svikashk/seo-aeo-toolkit --skill seo-aeo-toolkit
 ```
 
-The installer asks which agents should get it. Then ask your agent an SEO question.
+The installer asks which agents should get it. To target one project, add
+`--agent claude-code`, `--agent codex`, `--agent grok`, `--agent hermes-agent` or
+`--agent openclaw` to the command. In T3 Code, install for your selected provider,
+restart the agent session and type `$` to choose `seo-aeo-toolkit`.
+Then ask which report checks crawler access to a public pricing page.
 The skill picks the report. If GWG SEO is not installed, your agent asks first and
 then runs it with `npx`.
 To use GWG SEO as a command, a library or an MCP server, see [Install](#install).

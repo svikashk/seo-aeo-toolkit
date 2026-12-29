@@ -1,0 +1,16 @@
+{
+  "name": "get-wicked-growth",
+  "owner": {
+    "name": "Get Wicked Growth"
+  },
+  "plugins": [
+    {
+      "name": "gwg-seo",
+      "source": "plugins/gwg-seo",
+      "description": "Check a public website for SEO and AI search problems, and get a short list of fixes with the evidence behind each one."
+    }
+  ],
+  "metadata": {
+    "description": "GTM tools from Get Wicked Growth."
+  }
+}

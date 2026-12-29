@@ -76,6 +76,14 @@ export { type ExportFormat, renderReport } from './render.js'
 export { briefReport } from './report-brief.js'
 export type { BingCitationsOptions } from './reports/aeo-bing-analysis.js'
 export { analyzeBingCitations } from './reports/aeo-bing-analysis.js'
+export {
+  type AiGroup,
+  aiBreakdown,
+  aiTotals,
+  aiWeek,
+  analyzeAiInsights,
+  type Candidate as AiCandidate,
+} from './reports/ai-insights-analysis.js'
 export { AI_SOURCES, assistant } from './reports/ai-sources.js'
 export type {
   BingKeywordSummary,

@@ -54,7 +54,7 @@ out of process arguments and shell history. It does not authorize sharing the ou
 
 ## Install
 
-Install the latest published npm release in the project where you want to use the CLI, library, or MCP server. Check the installed version before following a version-specific example. The [installation guide](https://www.getwickedgrowth.com/seo/installation/) covers the public package. The examples below target version 0.10.0.
+Install the latest published npm release in the project where you want to use the CLI, library, or MCP server. Check the installed version before following a version-specific example. The [installation guide](https://www.getwickedgrowth.com/seo/installation/) covers the public package. The examples below target version 0.11.0.
 
 ```sh
 npm install @getwickedgrowth/seo@latest
@@ -89,9 +89,13 @@ or the site, and never updates anything by itself. Set `GWG_SEO_UPDATE_CHECK=0`
 to turn it off. When a coding agent runs the report, the line asks the agent to tell
 you. [PRIVACY.md](PRIVACY.md#update-check) has the details.
 
+For query group ranges, page suggestions, weekly alerts and verified
+social profiles, see [Google AI visibility and traffic](docs/search-ai.md#which-topics-and-properties-should-i-review).
+These features require the 0.11.0 build.
+
 ## Build from source
 
-For the 0.10.0 source version described below, build from this repository:
+For the 0.11.0 source version described below, build from this repository:
 
 ```sh
 npm ci
@@ -103,7 +107,7 @@ npm pack
 Install the resulting archive in another project:
 
 ```sh
-npm install /absolute/path/to/getwickedgrowth-seo-0.10.0.tgz
+npm install /absolute/path/to/getwickedgrowth-seo-0.11.0.tgz
 npx --no-install gwg-seo --help
 npx --no-install gwg-seo audit https://www.example.com/
 ```
@@ -287,7 +291,7 @@ I also tested the HubSpot reader on an authorized small cohort. The contact sear
 
 ## Implemented reports
 
-152 reports. `Needs` lists what a report uses: `web` (public
+154 reports. `Needs` lists what a report uses: `web` (public
 HTTP fetches, no key), `google-search-console` / `google-analytics` (your Google
 identity), `bing-webmaster`, `dataforseo`, `ahrefs`, `llm`, `pagespeed` and `google-api-key` (your own provider
 keys), `hubspot` and `salesforce` (alternative read-only CRM inputs, both optional with an offline export), `snapshots` (local storage) and `local-file` (operator-approved file reads).
@@ -419,7 +423,7 @@ keys), `hubspot` and `salesforce` (alternative read-only CRM inputs, both option
 | `reporting.share-of-voice` | snapshots | Weekly share-of-voice trend per topic group, combining saved rank snapshots (search.rank-tracking, keywords.live-rank), saved AI mention runs, and optionally Search Console clicks. Uses whichever sources are saved and names the missing ones. The score formula is in the output. |
 | `reporting.summary` | google-search-console | A plain-language summary of the overview (totals, change, biggest movers) written from the numbers by fixed rules. No model is called. Optional audience filter uses query wording alone. |
 
-### AI visibility (19)
+### AI visibility (21)
 
 | ID | Needs | What it does |
 | --- | --- | --- |
@@ -441,7 +445,9 @@ keys), `hubspot` and `salesforce` (alternative read-only CRM inputs, both option
 | `ai.prompt-run` | llm | Analyze captured answer text offline, or sample up to 25 prompts with OpenAI, Anthropic, Gemini and Perplexity. Set mode to search for web tools. Separate generated links, retrieval, citations, URL verification and query fan-out. Use estimateOnly before paid calls. |
 | `ai.query-coverage` | web, google-search-console | Compare one page with the Search Console queries it already appears for: which query terms are missing from the title, H1, subheadings, or body text. Term coverage is a review aid, not a ranking formula. |
 | `ai.visibility-score` | llm, snapshots | Share-of-voice scorecard from an ai.prompt-run run (new or saved): mention rate, citation rate, and mention and citation positions per provider. Use promptValues for business priorities or review for a seeded, offline answer check. |
-| `search.ai-features` | google-search-console | Clicks, impressions and CTR from Google AI Overviews and AI Mode (combined) per page, from Search Console’s generative AI data: which pages earn AI clicks, which are shown in AI answers but rarely clicked, and which are declining, with each page’s AI share of its Search impressions. Data starts May 18, 2026; Google gives no query breakdown or position for AI features. |
+| `search.ai-features` | google-search-console | Measure AI Overviews and AI Mode together by page, or choose multimodal Search or Discover. Check clicks, impressions, CTR and declines, with optional sections, countries, devices and weekly visibility alerts. Web comparisons show AI share of Web impressions. |
+| `search.ai-insights` | none | Compare Google AI impression share ranges by query group from supplied Search Console Insights rows. Suggest pages to review using page paths, titles and Web queries. |
+| `search.ai-properties` | google-search-console | Compare Google AI clicks, impressions and CTR across selected verified website, YouTube, Instagram, TikTok and X properties. Use exact identifiers from google.sites. |
 
 ### Keywords, SERP and backlinks (DataForSEO, Ahrefs and Bing) (27)
 

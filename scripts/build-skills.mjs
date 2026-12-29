@@ -167,6 +167,8 @@ export const JOBS = {
         'Which pages earn clicks from Google’s AI features?',
         'search.ai-features',
       ],
+      ['Which AI query groups lost share?', 'search.ai-insights'],
+      ['Which properties earned Google AI clicks?', 'search.ai-properties'],
       ['Which assistants send visits?', 'search.ai-referrals'],
     ],
     'Labels come from wording and click patterns. They cannot identify who searched. Search Console clicks and GA4 sessions are different units, so do not add them together.',

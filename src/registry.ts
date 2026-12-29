@@ -26,6 +26,7 @@ import { reports as research } from './reports/research.js'
 import { reports as schemaGenerate } from './reports/schema-generate.js'
 import { reports as search } from './reports/search.js'
 import { reports as searchAi } from './reports/search-ai.js'
+import { reports as aiGroups } from './reports/search-ai-groups.js'
 import { reports as searchFaq } from './reports/search-faq.js'
 import { reports as searchGsc } from './reports/search-gsc.js'
 import type { ReportDefinition, RunContext } from './reports/shared.js'
@@ -45,6 +46,7 @@ for (const definition of [
   ...crawlLarge,
   ...search,
   ...searchAi,
+  ...aiGroups,
   ...siteAudit,
   ...searchFaq,
   ...searchGsc,

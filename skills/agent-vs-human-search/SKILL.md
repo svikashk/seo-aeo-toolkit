@@ -13,6 +13,8 @@ Run `search.agent-queries` first when a site has many impressions and few clicks
 |---|---|---|
 | Which queries look like agents? | `search.agent-queries` | Search Console |
 | Which pages earn clicks from Google’s AI features? | `search.ai-features` | Search Console |
+| Which AI query groups lost share? | `search.ai-insights` | none |
+| Which properties earned Google AI clicks? | `search.ai-properties` | Search Console |
 | Which assistants send visits? | `search.ai-referrals` | GA4 |
 
 Run the fewest reports that answer the question. A report that lists

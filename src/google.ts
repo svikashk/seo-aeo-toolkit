@@ -484,18 +484,26 @@ export async function searchConsoleAi(
     endDate: string
     dimensions: ('page' | 'date' | 'country' | 'device')[]
     maxRows?: number
-    searchType?: 'web' | 'discover'
+    searchType?: 'web' | 'discover' | 'webMultimodal'
   },
   context: GoogleContext = {},
 ) {
   dateRange(options.startDate, options.endDate)
   if (
     !options.site.startsWith('sc-domain:') &&
+    !/^sc-creator-profile:[^\s]+$/.test(options.site) &&
     !/^https?:\/\//.test(options.site)
   )
     throw new GwgError(
       'INVALID_PROPERTY',
-      'Use a Search Console URL-prefix property or sc-domain:example.com.',
+      'Use a Search Console URL-prefix, domain or sc-creator-profile: property.',
+    )
+  if (
+    !['web', 'webMultimodal', 'discover'].includes(options.searchType ?? 'web')
+  )
+    throw new GwgError(
+      'INVALID_SEARCH_TYPE',
+      'AI traffic supports web, webMultimodal and discover.',
     )
   const dims = options.dimensions
   if (

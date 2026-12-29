@@ -7,11 +7,13 @@ import {
   searchConsoleAi,
 } from '../google.js'
 import { failure, GwgError, report } from '../model.js'
+import { aiBreakdown, aiWeek } from './ai-insights-analysis.js'
 import {
   aiSeries,
   analyzeAiFeatures,
   validateAiPages,
 } from './search-ai-analysis.js'
+import { aiType } from './search-ai-groups.js'
 import {
   addDays,
   daysBetween,
@@ -36,10 +38,26 @@ export const reports = [
     category: 'ai',
     requires: ['google-search-console'],
     description:
-      'Clicks, impressions and CTR from Google AI Overviews and AI Mode (combined) per page, from Search Console’s generative AI data: which pages earn AI clicks, which are shown in AI answers but rarely clicked, and which are declining, with each page’s AI share of its Search impressions. Data starts May 18, 2026; Google gives no query breakdown or position for AI features.',
+      'Measure AI Overviews and AI Mode together by page, or choose multimodal Search or Discover. Check clicks, impressions, CTR and declines, with optional sections, countries, devices and weekly visibility alerts. Web comparisons show AI share of Web impressions.',
     schema: z.strictObject({
       site,
       ...window,
+      searchType: aiType
+        .optional()
+        .describe('Defaults to web. Web comparisons only apply to web.'),
+      breakdowns: z
+        .array(z.enum(['country', 'device', 'section']))
+        .max(3)
+        .optional()
+        .describe(
+          'Separate views. Sections group by host and first path segment.',
+        ),
+      weeklyAlerts: z
+        .boolean()
+        .optional()
+        .describe(
+          'Compare the last two complete seven-day blocks. Flag impression changes of 30% or more above the prior impression floor.',
+        ),
       compareWeb: z
         .boolean()
         .optional()
@@ -91,10 +109,21 @@ export const reports = [
           'INVALID_INPUT',
           'Use pageCursor only with exportPages enabled.',
         )
+      const searchType = input.searchType ?? 'web'
+      const web =
+        searchType === 'web' && !input.site.startsWith('sc-creator-profile:')
+      if (!web && input.compareWeb)
+        throw new GwgError(
+          'INVALID_INPUT',
+          'Web comparisons require a website and the web search type.',
+        )
       const reasons = [
         'AI Overviews and AI Mode are reported together for Web Search. Google provides no query-level breakdown and no average position for AI features.',
         'Search Console records clicks and impressions in Pacific Time. Measure sessions, events and assistant referral traffic separately in GA4.',
-        'Totals sum observed page rows. Search Console may omit rows. Daily property aggregation can differ from page sums. Overall Web already includes these AI features.',
+        'Totals sum observed page rows. Search Console may omit rows. Daily property aggregation can differ from page sums.',
+        web
+          ? 'Overall Web already includes these AI features.'
+          : 'Showing only the selected property and surface. No comparison with Web totals.',
         `Generative AI data is available from ${GENERATIVE_AI_START}.`,
       ]
       // Validate before deriving defaults or trimming, so an invalid date
@@ -126,7 +155,7 @@ export const reports = [
         reasons.push(
           'The previous equal window starts before AI feature data exists, so declines are not compared.',
         )
-      const scope = { site: input.site, searchType: 'web' as const }
+      const scope = { site: input.site, searchType }
       const current = { startDate: w.startDate, endDate: w.endDate }
       const previous = hasPrevious
         ? { startDate: p.startDate, endDate: p.endDate }
@@ -175,9 +204,19 @@ export const reports = [
                 g,
               ),
             ),
-            optional('Overall Web pages', () =>
-              searchConsole({ ...base, ...current, dimensions: ['page'] }, g),
-            ),
+            web
+              ? optional('Overall Web pages', () =>
+                  searchConsole(
+                    {
+                      ...base,
+                      searchType: 'web',
+                      ...current,
+                      dimensions: ['page'],
+                    },
+                    g,
+                  ),
+                )
+              : null,
           ])
         : [null, null, null]
       const previousOverall =
@@ -186,7 +225,15 @@ export const reports = [
         aiBefore?.rows.length &&
         overall?.data.rows.length
           ? await optional('Previous Web pages', () =>
-              searchConsole({ ...base, ...previous, dimensions: ['page'] }, g),
+              searchConsole(
+                {
+                  ...base,
+                  searchType: 'web',
+                  ...previous,
+                  dimensions: ['page'],
+                },
+                g,
+              ),
             )
           : null
       const toPages = (
@@ -289,7 +336,113 @@ export const reports = [
           )
         }
       }
+      const breakdowns = []
+      let extraRequests = 0
+      for (const dimension of new Set(input.breakdowns)) {
+        const view = await optional(dimension, async () => {
+          const source =
+            dimension === 'section'
+              ? aiNow
+              : await searchConsoleAi(
+                  { ...base, ...current, dimensions: [dimension] },
+                  g,
+                )
+          if (dimension !== 'section') extraRequests += source.requests
+          const grouped = aiBreakdown(
+            source.rows.map((r) => ({ ...r, key: r.keys[0] ?? '' })),
+            dimension === 'section',
+          )
+          if (!grouped.length)
+            reasons.push(`No observed rows for ${dimension}.`)
+          if (source.truncated)
+            reasons.push(
+              dimension +
+                ' reached the source row limit. Totals may be incomplete.',
+            )
+          const prior =
+            previous && !source.truncated && grouped.length
+              ? await optional('Previous ' + dimension, async () => {
+                  const earlier =
+                    dimension === 'section'
+                      ? aiBefore
+                      : await searchConsoleAi(
+                          { ...base, ...previous, dimensions: [dimension] },
+                          g,
+                        )
+                  if (!earlier) return null
+                  if (dimension !== 'section') extraRequests += earlier.requests
+                  if (earlier.truncated || !earlier.rows.length) {
+                    reasons.push(
+                      'Earlier ' +
+                        dimension +
+                        ' totals were missing or capped. Changes are unavailable.',
+                    )
+                    return null
+                  }
+                  const items = aiBreakdown(
+                    earlier.rows.map((r) => ({ ...r, key: r.keys[0] ?? '' })),
+                    dimension === 'section',
+                  )
+                  return new Map(items.map((r) => [r.label, r]))
+                })
+              : null
+          const rows = grouped
+            .slice(0, Math.min(input.limit ?? 25, 100))
+            .map((row) => {
+              const prev = prior?.get(row.label)
+              return {
+                ...row,
+                previousClicks: prev?.clicks ?? null,
+                previousImpressions: prev?.impressions ?? null,
+                clickChange: prev ? row.clicks - prev.clicks : null,
+                impressionChange: prev
+                  ? row.impressions - prev.impressions
+                  : null,
+              }
+            })
+          if (rows.length < grouped.length)
+            reasons.push(
+              'Only the leading ' +
+                rows.length +
+                ' ' +
+                dimension +
+                ' rows are displayed.',
+            )
+          return {
+            dimension,
+            rows,
+            observed: grouped.length,
+            earlierOnly: prior
+              ? prior.size -
+                grouped.filter((row) => prior.has(row.label)).length
+              : null,
+            capped: source.truncated,
+          }
+        })
+        if (view) breakdowns.push(view)
+      }
+      if (breakdowns.length)
+        reasons.push(
+          'Each breakdown covers its own returned rows. Changes require the same label in both periods. Section totals can include different pages. Do not add these views together.',
+        )
+      const weekly =
+        input.weeklyAlerts && !recent
+          ? aiWeek(options.daily ?? [], w.endDate, input.minImpressions)
+          : null
+      if (weekly?.status === 'incomplete')
+        reasons.push(
+          'Weekly alerts need 14 consecutive daily observations ending on the report end date.',
+        )
       const a = analyzeAiFeatures(options)
+      if (weekly?.status === 'decline' || weekly?.status === 'growth')
+        a.findings.unshift({
+          code: `ai-weekly-${weekly.status}`,
+          severity: 'review',
+          url: input.site,
+          observation: `Weekly ${searchType} AI impressions changed by ${weekly.changePct}% through ${w.endDate}.`,
+          verify:
+            'Check the daily rows against the previous seven days. Compare changes by country, device and section separately.',
+        })
       reasons.push(...a.warnings)
       if (aiBefore?.truncated)
         reasons.push(
@@ -319,6 +472,7 @@ export const reports = [
             pageEvidence,
             {
               site: input.site,
+              searchType,
               window: current,
               previous,
               maxRows,
@@ -345,11 +499,15 @@ export const reports = [
         {
           site: input.site,
           window: w,
+          searchType,
+          ...(input.breakdowns ? { breakdowns } : {}),
+          ...(input.weeklyAlerts ? { weekly } : {}),
           previousWindow: previous,
           ...result,
           ...exported,
           failedSources,
           requests:
+            extraRequests +
             aiNow.requests +
             (aiBefore?.requests ?? 0) +
             (daily?.requests ?? 0) +
@@ -377,6 +535,7 @@ export const reports = [
         )
         while (Buffer.byteLength(JSON.stringify(r, null, 2)) > 1_980_000) {
           const lists = [
+            ...(r.data.breakdowns ?? []).map((b) => b.rows),
             r.data.topPages,
             r.data.shownNotClicked,
             r.data.declining,
@@ -437,7 +596,7 @@ function exportBatch(
       offset,
       total: pages.length,
       returned: batch.length,
-      nextCursor: next < pages.length ? String(next) + '.' + digest : null,
+      nextCursor: next < pages.length ? `${String(next)}.${digest}` : null,
     },
   }
 }

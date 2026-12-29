@@ -229,3 +229,85 @@ the fixture checks. With an authorized service account, set GSC_SITE and GOOGLE_
 On December 13, 2026 I checked a live authorized property for November 11 to December 8 and the preceding 28 days. Search Console returned 106 current AI page rows, 104 prior AI page rows and 270 current Web page rows. No row limit was reached. All current days were present. Of the returned URLs, 63 appeared in both AI lists. I independently summed clicks and impressions from the in-memory responses for those URLs and verified that the report agreed. The remaining 43 current-only and 41 previous-only URLs cannot establish gains or losses on their own. The whole-list percentage change stayed unavailable.
 
 Use `matchedPages.pages`, `previous`, `current`, `clicksChangePct` and `impressionsChangePct` to inspect the intersection. The two impression shares show how much of each period’s observed AI exposure these pages represent. The comparison includes all matching pages before the display limit. Selecting only URLs seen twice can bias the result toward established pages. The scope combines Google AI features. It cannot verify individual citations, identify search prompts or show revenue.
+
+## Which topics and properties should I review?
+
+These commands use GWG SEO 0.11.0. The ranges come from the [Search Console
+Insights card](https://support.google.com/webmasters/answer/16308503?hl=en).
+Google's [Search Analytics API](https://developers.google.com/webmaster-tools/v1/searchanalytics/query)
+supplies page and traffic data separately.
+
+### Compare the share of answers linking to a property
+
+Copy total impressions and the displayed range for each group. Leave an
+unreported range null. Use the same property, filters and duration for both
+periods. If you give your agent screenshots, have it read back uncertain
+counts and labels. The following rows are fictional.
+
+```sh
+gwg-seo reports run search.ai-insights --params '{"groups":[{"group":"Lead routing","impressions":1200,"share":"20–40%"}],"previous":[{"group":"Lead routing","impressions":940,"share":"40–60%"}],"pages":[{"page":"https://example.com/guide/lead-routing","answer":true,"proof":false}]}'
+```
+
+The example gained 260 impressions and dropped one range. The group label
+must match across periods after ignoring case and spacing. A different
+range shows the direction of change. The size of that change remains
+unknown. A missing row does not imply lost exposure. Review the two lowest
+ranges and declines first. The report sorts those groups by current impressions.
+
+A query group measures how often Google linked to the property across all AI
+responses for that group. The existing page metric `aiShareOfImpressions`
+uses AI impressions divided by the page’s Web impressions. The denominators
+differ.
+
+Use the pages and labels from `search.topic-map` for candidates. Pass a page,
+title and optional Web query. The matcher checks shared words against the
+URL path, title and query. Ties stay unresolved. Check the suggested page
+with `ai.answerability` and `ai.citation-readiness`. Only supply answer and
+proof flags after reading the page. The checker cannot identify which URL
+appeared for the group. Keep a copy of both periods, then check the same
+page in `search.ai-features` after the edit.
+
+### Compare traffic by section, country and device
+
+```sh
+gwg-seo reports run search.ai-features --params '{"site":"sc-domain:example.com","searchType":"web","breakdowns":["section","country","device"],"weeklyAlerts":true}'
+```
+
+Run each surface separately. The choices are `web`, `webMultimodal` and
+`discover`. Only Web on a website supports `compareWeb`. Sections group
+observed URLs by host and first path segment. Each view overlaps the others.
+For the two country or device windows, the report makes additional reads.
+A missing label or capped period withholds the corresponding change.
+
+### Weekly visibility alerts
+
+Use the command above in your existing weekly job. For a smaller check,
+omit breakdowns. The JSON field `data.weekly` compares the final seven
+dates with the preceding seven. By default the last date is three days
+ago. Missing days suppress the alert. The earlier week needs 50 impressions
+by default. Adjust that floor with `minImpressions`. Check the findings for
+`ai-weekly-decline` or `ai-weekly-growth` when impressions move by at least
+30%. The report runs on demand and does not send messages or install a job.
+
+Example for an agent with a weekly schedule
+
+```text
+Run search.ai-features with weeklyAlerts enabled for [property]. Use the default settled dates. Show both weeks and any gaps. For a decline or growth alert, compare the largest changes by country, device and section. Keep the views separate. Report the exact counts and one check for next week.
+```
+
+### Compare a website and verified profiles
+
+```sh
+gwg-seo reports run google.sites
+gwg-seo reports run search.ai-properties --params '{"sites":["sc-domain:example.com","sc-creator-profile:tiktok.com/user/xyz"],"searchType":"web"}'
+```
+
+Use the exact siteUrl values returned for your own properties by the
+[Google Sites API](https://developers.google.com/webmaster-tools/v1/sites).
+Choose up to ten. Avoid combining clients. Each allowed property gets
+one daily read for the same window. The table includes platform and
+handle when supplied, days observed, clicks, impressions and weighted CTR.
+Missing and inaccessible properties retain null counts. Platform history
+begins at verification. Overlapping properties can count the same exposure.
+The table keeps them separate. The selected list is independent of
+Google’s automatic grouping.

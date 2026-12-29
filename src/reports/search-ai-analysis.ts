@@ -163,8 +163,17 @@ export function analyzeAiFeatures(input: AiFeaturesInput) {
       'INVALID_DATE',
       'Provide valid start and end dates for the current period.',
     )
-  if (periods && (periods.current.searchType ?? 'web') !== 'web')
-    throw new GwgError('INVALID_INPUT', 'Use Web Search rows for this report.')
+  const surface = periods?.current.searchType ?? 'web'
+  if (
+    surface !== 'web' &&
+    (!['webMultimodal', 'discover'].includes(surface) ||
+      input.overall ||
+      input.previousOverall)
+  )
+    throw new GwgError(
+      'INVALID_INPUT',
+      'Use Web Search rows for Web comparisons. Keep Discover and multimodal Search separate.',
+    )
   const daily = aiSeries(input.daily ?? [], periods?.current)
   const missingDays =
     periods && input.daily

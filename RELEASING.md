@@ -74,6 +74,12 @@ a local snapshot for brand names in disclosed queries and direct page citations
 in the same answers. Tests used saved Search Console exports and simulated
 provider responses. These views do not establish why a citation or click changed.
 
+0.11.0 adds search.ai-insights for supplied query groups and
+search.ai-properties for selected verified properties. It extends
+search.ai-features with optional breakdowns, weekly alerts and separate
+multimodal Search and Discover runs. Verification used simulated Google
+responses and fictional query groups. Live profile reads remain unverified.
+
 1. Review the replacement's implementation, evidence limits, license, README,
    privacy policy, and packed files. Run a live Google account and property smoke
    test if Google reports will be part of the release promise. Automated tests

@@ -956,10 +956,37 @@
   "search.ai-features": {
     "name": "AI Overviews and AI Mode traffic",
     "question": "Which pages get clicks from Google AI Overviews and AI Mode, which are shown but rarely clicked, and which are declining?",
-    "method": "Inspect which Google AI feature data the selected property actually returns. Compare page clicks and impressions at the available granularity. Set compareWeb to true to split click changes across two periods. Check missing and inconsistent URLs before quoting the difference. Keep aggregated feature evidence separate from direct samples of assistant answers, GA4 referral sessions and individual citations.",
+    "method": "Inspect which Google AI feature data the selected property actually returns. Compare page clicks and impressions at the available granularity. Set compareWeb to true to split click changes across two periods. Check missing and inconsistent URLs before quoting the difference. Keep aggregated feature evidence separate from direct samples of assistant answers, GA4 referral sessions and individual citations. Choose searchType for web, discover or webMultimodal. Use breakdowns for country, device and section. Set weeklyAlerts to true to flag changes over two complete seven-day periods.",
     "deliver": "List the pages earning AI clicks, the ones shown in AI answers but rarely clicked, and any declining, with what to check on each.",
     "params": {
       "site": "sc-domain:example.com"
+    }
+  },
+  "search.ai-insights": {
+    "name": "AI impression share by query group",
+    "question": "Which query groups moved down a range and which pages should I review?",
+    "method": "Read the Insights card supplied by the user. Transcribe only visible counts and ranges. Ask for unclear values. Match equal periods and the same property. Use search.topic-map for page candidates, ai.answerability and ai.citation-readiness for page checks. Rerun search.ai-features after edits. Never infer which page received the group impressions.",
+    "deliver": "Show the two lowest ranges, declines and candidate pages. Keep unknowns separate.",
+    "params": {
+      "groups": [
+        {
+          "group": "sales coaching",
+          "impressions": 240,
+          "share": "20–40%"
+        }
+      ]
+    }
+  },
+  "search.ai-properties": {
+    "name": "Cross-platform Google AI traffic",
+    "question": "How do Google AI clicks compare across our site and verified social or video channels?",
+    "method": "Start with google.sites. Select the requested verified properties by exact identifier. Compare their returned daily counts for the same dates and one surface at a time. Keep missing dates visible and avoid adding overlapping properties.",
+    "deliver": "Show the properties with their observed clicks, impressions, CTR, days and any inaccessible rows.",
+    "params": {
+      "sites": [
+        "sc-domain:example.com",
+        "sc-creator-profile:tiktok.com/user/xyz"
+      ]
     }
   },
   "search.ai-referrals": {

@@ -1,19 +1,19 @@
 ---
 name: search-ai-features
-description: "AI Overviews and AI Mode traffic. Clicks, impressions and CTR from Google AI Overviews and AI Mode (combined) per page, from Search Console’s generative AI data: which pages earn AI clicks, which are shown in AI answers but rarely clicked, and which are declining, with each page’s AI share of its Search impressions. Use when someone asks: Which pages get clicks from Google AI Overviews and AI Mode, which are shown but rarely clicked, and which are declining?"
+description: "AI Overviews and AI Mode traffic. Measure AI Overviews and AI Mode together by page, or choose multimodal Search or Discover. Use when someone asks: Which pages get clicks from Google AI Overviews and AI Mode, which are shown but rarely clicked, and which are declining?"
 ---
 
 # AI Overviews and AI Mode traffic
 
 Answers one question: **Which pages get clicks from Google AI Overviews and AI Mode, which are shown but rarely clicked, and which are declining?**
 
-Clicks, impressions and CTR from Google AI Overviews and AI Mode (combined) per page, from Search Console’s generative AI data: which pages earn AI clicks, which are shown in AI answers but rarely clicked, and which are declining, with each page’s AI share of its Search impressions. Data starts May 18, 2026; Google gives no query breakdown or position for AI features.
+Measure AI Overviews and AI Mode together by page, or choose multimodal Search or Discover. Check clicks, impressions, CTR and declines, with optional sections, countries, devices and weekly visibility alerts. Web comparisons show AI share of Web impressions.
 
 Access it can use: Search Console.
 
 ## Before you run it
 
-Inspect which Google AI feature data the selected property actually returns. Compare page clicks and impressions at the available granularity. Set compareWeb to true to split click changes across two periods. Check missing and inconsistent URLs before quoting the difference. Keep aggregated feature evidence separate from direct samples of assistant answers, GA4 referral sessions and individual citations.
+Inspect which Google AI feature data the selected property actually returns. Compare page clicks and impressions at the available granularity. Set compareWeb to true to split click changes across two periods. Check missing and inconsistent URLs before quoting the difference. Keep aggregated feature evidence separate from direct samples of assistant answers, GA4 referral sessions and individual citations. Choose searchType for web, discover or webMultimodal. Use breakdowns for country, device and section. Set weeklyAlerts to true to flag changes over two complete seven-day periods.
 
 ## Inputs
 
@@ -22,13 +22,13 @@ Inspect which Google AI feature data the selected property actually returns. Com
 | `site` | yes | Search Console property: https://example.com/ or sc-domain:example.com |
 | `startDate` | no | Defaults to 28 days ending 3 days ago |
 | `endDate` | no | Text. |
+| `searchType` | no | Defaults to web. Web comparisons only apply to web. One of: web, webMultimodal, discover. |
+| `breakdowns` | no | Separate views. Sections group by host and first path segment. |
+| `weeklyAlerts` | no | Compare the last two complete seven-day blocks. Flag impression changes of 30% or more above the prior impression floor. |
 | `compareWeb` | no | Also read the previous Web window. Split each matched page’s click change into Google AI and remaining Web clicks. |
 | `exportPages` | no | Include a bounded pageEvidence batch across the observed AI periods. Reuse pageExport.nextCursor with identical inputs for more. |
-| `pageCursor` | no | Continuation from this report. Requires exportPages. Re-reads Google and refuses changed evidence. |
-| `maxRows` | no | Maximum page rows per scope and window (default 5000) |
-| `minImpressions` | no | AI impressions a page needs before it is judged (default 50) |
 
-`describe` lists 1 more optional input.
+`describe` lists 4 more optional inputs.
 
 ## Run it
 

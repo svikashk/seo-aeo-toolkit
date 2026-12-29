@@ -16,6 +16,7 @@ import {
   runReport,
 } from './registry.js'
 import { briefReport } from './report-brief.js'
+import { clientLabel } from './telemetry.js'
 
 export type McpRun = {
   report: string
@@ -26,8 +27,8 @@ export type McpRun = {
 export type McpOptions = {
   /** Hide optional user-facing resource links in automated clients. */
   implementationTips?: boolean
-  /** Called after each seo_run except setup.status. `gwg-seo mcp serve` does not use it. */
-  onRun?: (run: McpRun) => void
+  /** Called after seo_run except setup.status. The second argument is a fixed product label. */
+  onRun?: (run: McpRun, client?: string) => void
   /**
    * Called before each seo_run. The function it returns runs afterwards and can
    * resolve to one line for the user. `gwg-seo mcp serve` uses it to mention a
@@ -164,15 +165,20 @@ export function createMcpServer(
         return text ? [{ type: 'text' as const, text }] : []
       }
       const started = performance.now()
-      const done = (ok: boolean, error?: unknown) => {
-        if (id === 'setup.status') return
+      let recorded = false
+      const done = async (ok: boolean, error?: unknown) => {
+        if (recorded || !options.onRun || id === 'setup.status') return
+        recorded = true
         try {
-          options.onRun?.({
-            report: id,
-            ok,
-            error,
-            ms: performance.now() - started,
-          })
+          await options.onRun(
+            {
+              report: id,
+              ok,
+              error,
+              ms: performance.now() - started,
+            },
+            clientLabel(server.server.getClientVersion()?.name),
+          )
         } catch {}
       }
       try {
@@ -184,7 +190,8 @@ export function createMcpServer(
           view === 'brief'
             ? JSON.stringify(briefReport(report))
             : encoded(report)
-        done(true)
+        const update = notice()
+        await done(true)
         const tip =
           options.implementationTips !== false &&
           extra._meta?.['getwickedgrowth.com/tips'] !== false &&
@@ -201,11 +208,12 @@ export function createMcpServer(
           content: [
             { type: 'text' as const, text },
             ...(tip ? [implementationLink(tip)] : []),
-            ...(await notice()),
+            ...(await update),
           ],
         }
       } catch (error) {
-        done(false, error)
+        const update = notice()
+        await done(false, error)
         const detail = failure(error)
         if (detail.code === 'OUTPUT_LIMIT')
           detail.message =
@@ -214,7 +222,7 @@ export function createMcpServer(
           isError: true,
           content: [
             { type: 'text', text: encoded({ error: detail }) },
-            ...(await notice()),
+            ...(await update),
           ],
         }
       } finally {

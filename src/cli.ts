@@ -78,7 +78,8 @@ const help = `GWG SEO: SEO and AI search toolkit for you and your AI agent
   gwg-seo schedule --project <name> [--install]  Print (or install) weekly and daily jobs
   gwg-seo schedule run --project <name> --job weekly|daily
   gwg-seo doctor                       Inspect local setup without a network call
-  gwg-seo telemetry status|on|off      Anonymous usage counts (on by default)
+  gwg-seo telemetry status|on|off      Interactive report counts and global opt-out
+  gwg-seo telemetry agents on|off      Local agent and MCP counts (off by default)
   gwg-seo update                       Install the newest version and refresh the skill
 
 Report options:
@@ -100,8 +101,8 @@ Google calls need configured credentials. Website audits need none.
 GWG_SEO_TIPS=0 hides occasional implementation tips in interactive terminals, and the light
 line after a clean link check.
 Reports you run in a terminal, except setup.status, send anonymous usage counts (report ID,
-version, OS, outcome), never URLs, keywords, or output. Runs by coding agents, mcp serve,
-scripts and CI send nothing. Disable: gwg-seo telemetry off,
+version, OS, outcome), never URLs, keywords, or output. Local agents and mcp serve require a separate
+opt-in. Scripts, scheduled jobs and CI send nothing. Disable: gwg-seo telemetry off,
 GWG_SEO_TELEMETRY=0, or DO_NOT_TRACK=1.
 At most once a day, after a report that used the network, gwg-seo asks npm whether a newer
 version exists and says so on stderr. It sends nothing about you or the site.
@@ -899,6 +900,7 @@ async function main() {
       return
     }
     if (action === 'serve') {
+      const version = await packageVersion()
       await serveMcp(
         {
           network: { allowPrivate: flags['allow-private'] },
@@ -907,6 +909,13 @@ async function main() {
           allowFiles: flags['allow-files'] === true,
         },
         {
+          onRun: async (run, client) => {
+            await recordRun(
+              store,
+              { ...run, version },
+              { mcpClient: client ?? 'other' },
+            )
+          },
           watchForUpdate: () =>
             watchForUpdate(store, { reader: 'agent', restart: true }),
         },
@@ -924,6 +933,16 @@ async function main() {
     return
   }
   if (command === 'telemetry') {
+    if (action === 'agents') {
+      exact(3)
+      if (name !== 'on' && name !== 'off')
+        throw new GwgError(
+          'INVALID_INPUT',
+          'Use gwg-seo telemetry agents on or off.',
+        )
+      await emit(await setTelemetry(store, name === 'on', 'agents'))
+      return
+    }
     exact(2)
     if (action === 'status') {
       await emit(await telemetryStatus(store))

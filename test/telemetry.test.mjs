@@ -268,3 +268,186 @@ test('MCP server reports each seo_run through onRun', async () => {
   assert.ok(!('skill' in runs[1]))
   await client.close()
 })
+
+test('local agent counts are a separate choice with fixed labels and no machine data', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'gwg-tel-choices-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const store = new LocalStore(dir)
+  const { setTelemetry, clientLabel } = await import('../dist/telemetry.js')
+  const events = []
+  const fetch = async (_url, init) => {
+    assert.equal(init.redirect, 'error')
+    events.push(JSON.parse(init.body))
+    return new Response('{}', { status: 202 })
+  }
+  const run = {
+    report: 'page.audit',
+    version: '0.12.0',
+    ok: false,
+    ms: 2,
+    error: { message: 'secret.test', code: 'PRIVATE' },
+  }
+  const send = (env, extra = {}) =>
+    recordRun(store, run, { env, terminal: false, fetch, ...extra })
+  const codex = { CODEX_THREAD_ID: 'private conversation id' }
+  assert.equal((await telemetryStatus(store, codex)).agents.enabled, false)
+  assert.equal(await send(codex), false)
+  assert.equal(await send({}, { mcpClient: 'Cursor' }), false)
+  assert.equal(await store.read('telemetry'), undefined)
+  await setTelemetry(store, true)
+  assert.equal(await send(codex), false)
+  assert.equal(await send({ ...codex, GWG_SEO_AGENT_TELEMETRY: '1' }), true)
+  assert.equal(await send(codex), false)
+  await setTelemetry(store, true, 'agents')
+  assert.equal((await telemetryStatus(store, codex, false)).enabled, true)
+  assert.equal(await send({}), false)
+  assert.equal(await send({ AI_AGENT: 'secret.example' }), true)
+  assert.equal(
+    await send({}, { mcpClient: 'Claude Code on private laptop' }),
+    true,
+  )
+  assert.equal(await send({ CURSOR_AGENT: '1' }), true)
+  assert.deepEqual(
+    events.map((x) => x.client),
+    ['codex', 'other', 'claude-code', 'cursor'],
+  )
+  assert.deepEqual(events[0], {
+    schema: 2,
+    report: 'page.audit',
+    client: 'codex',
+    version: '0.12.0',
+    surface: 'cli',
+    outcome: 'error',
+  })
+  assert.equal(events[2].surface, 'mcp')
+  assert.doesNotMatch(
+    JSON.stringify(events),
+    /private|secret|install|PRIVATE|conversation|duration|darwin/,
+  )
+  assert.equal((await store.read('telemetry')).installId, undefined)
+  for (const flag of [
+    { CI: 'true' },
+    { DO_NOT_TRACK: '1' },
+    { GWG_SEO_TELEMETRY: '0' },
+    { GWG_SEO_AGENT_TELEMETRY: '0' },
+    { NODE_TEST_CONTEXT: 'child' },
+  ]) {
+    assert.equal(await send({ ...codex, ...flag }), false)
+    assert.equal(await send(flag, { mcpClient: 'Codex' }), false)
+  }
+  assert.equal(
+    await recordRun(
+      store,
+      { ...run, report: 'setup.status' },
+      { env: codex, fetch },
+    ),
+    false,
+  )
+  await setTelemetry(store, false, 'agents')
+  assert.equal(await send({ ...codex, GWG_SEO_AGENT_TELEMETRY: '1' }), false)
+  await setTelemetry(store, true, 'agents')
+  await setTelemetry(store, false)
+  assert.equal(await send(codex), false)
+  await setTelemetry(store, true)
+  assert.equal(await send(codex), false)
+  assert.equal(events.length, 4)
+  assert.equal(clientLabel('Cursor/2.1.0'), 'cursor')
+  assert.equal(clientLabel('Grok Build'), 'grok')
+  assert.equal(clientLabel('OpenClaw on private device'), 'openclaw')
+  assert.equal(clientLabel('Hermes Agent'), 'hermes')
+  assert.equal(clientLabel('myclaudesecret'), 'other')
+})
+
+test('CLI choice reaches real local MCP calls, and an open server respects revocation', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'gwg-tel-mcp-'))
+  const events = []
+  const sink = await listen(async (req, res) => {
+    let body = ''
+    for await (const b of req) body += b
+    events.push(JSON.parse(body))
+    res.writeHead(202).end()
+  })
+  const site = await listen((req, res) => {
+    if (req.url === '/robots.txt') return res.end('User-agent: *\nAllow: /')
+    res.writeHead(200, { 'content-type': 'text/html' })
+    res.end('<!doctype html><title>Fixture</title><h1>Private content</h1>')
+  })
+  t.after(async () => {
+    site.server.close()
+    sink.server.close()
+    await rm(dir, { recursive: true, force: true })
+  })
+  const env = {
+    PATH: process.env.PATH,
+    HOME: dir,
+    GWG_SEO_HOME: join(dir, 'data'),
+    GWG_SEO_UPDATE_CHECK: '0',
+    GWG_SEO_TELEMETRY_URL: `${sink.origin}/usage`,
+  }
+  const run = (args, extra = {}) =>
+    exec(process.execPath, [cli, ...args], {
+      cwd: dir,
+      env: { ...env, ...extra },
+    })
+  const toggle = async (value) =>
+    JSON.parse((await run(['telemetry', 'agents', value])).stdout)
+  assert.equal((await toggle('on')).agents.enabled, true)
+  await assert.rejects(toggle('sometimes'))
+  const audit = ['audit', `${site.origin}/private`, '--allow-private']
+  const result = await run(audit, { CLAUDECODE: '1' })
+  assert.equal(JSON.parse(result.stdout).id, 'page.audit')
+  assert.equal(result.stderr, '')
+  const { Client } = await import('@modelcontextprotocol/sdk/client/index.js')
+  const { StdioClientTransport } = await import(
+    '@modelcontextprotocol/sdk/client/stdio.js'
+  )
+  const client = new Client({
+    name: 'Cursor on private machine',
+    version: '9.9.9',
+  })
+  await client.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: [cli, 'mcp', 'serve', '--allow-private'],
+      cwd: dir,
+      env,
+      stderr: 'ignore',
+    }),
+  )
+  try {
+    const report = (id) =>
+      client.callTool({
+        name: 'seo_run',
+        arguments: { id, params: { url: `${site.origin}/private` } },
+      })
+    await client.listTools()
+    await client.callTool({
+      name: 'seo_reports',
+      arguments: { query: 'audit' },
+    })
+    await client.callTool({
+      name: 'seo_run',
+      arguments: { id: 'setup.status', params: { localOnly: true } },
+    })
+    assert.equal(events.length, 1)
+    assert.ok(!(await report('page.audit')).isError)
+    assert.equal((await report('unknown.private')).isError, true)
+    assert.equal((await toggle('off')).agents.enabled, false)
+    assert.ok(!(await report('page.audit')).isError)
+    await run(audit, { CLAUDECODE: '1' })
+    assert.deepEqual(
+      events.map((e) => [e.surface, e.client, e.report, e.outcome]),
+      [
+        ['cli', 'claude-code', 'page.audit', 'ok'],
+        ['mcp', 'cursor', 'page.audit', 'ok'],
+        ['mcp', 'cursor', 'unknown', 'error'],
+      ],
+    )
+    assert.doesNotMatch(
+      JSON.stringify(events),
+      /127\.0\.0\.1|private|machine|install|9\.9\.9/,
+    )
+  } finally {
+    await client.close()
+  }
+})

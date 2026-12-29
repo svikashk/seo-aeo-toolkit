@@ -105,7 +105,7 @@ These features require the 0.11.0 build.
 
 ## Build from source
 
-For the 0.11.0 source version described below, build from this repository:
+For the 0.12.0 source version described below, build from this repository:
 
 ```sh
 npm ci
@@ -117,7 +117,7 @@ npm pack
 Install the resulting archive in another project:
 
 ```sh
-npm install /absolute/path/to/getwickedgrowth-seo-0.11.0.tgz
+npm install /absolute/path/to/getwickedgrowth-seo-0.12.0.tgz
 npx --no-install gwg-seo --help
 npx --no-install gwg-seo audit https://www.example.com/
 ```
@@ -829,10 +829,14 @@ version, outcome or error code, a rounded duration, and a random install ID. It
 never sends URLs, domains, keywords, prompts, file paths, credentials, or report
 output. Totals are public at https://www.getwickedgrowth.com/seo/usage/.
 
-Reports run by a coding agent, `mcp serve`, a script, a scheduled job or CI send
-nothing, and neither does the library.
+From 0.12.0 you can opt in to count reports run by local coding agents and
+`gwg-seo mcp serve`. This starts off. Run `gwg-seo telemetry agents on` to share
+the report ID, package version, CLI or MCP, app label and outcome. These counts
+omit the install ID and machine details. Run `gwg-seo telemetry agents off` to
+stop or `gwg-seo telemetry status` to check your choice. Scripts without an
+agent marker, scheduled jobs, CI and library calls send nothing.
 
-Turn it off with `gwg-seo telemetry off`, `GWG_SEO_TELEMETRY=0`, or
+Turn off both kinds of reporting with `gwg-seo telemetry off`, `GWG_SEO_TELEMETRY=0`, or
 `DO_NOT_TRACK=1`. Details are in
 [PRIVACY.md](PRIVACY.md).
 

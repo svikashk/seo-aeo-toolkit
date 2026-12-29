@@ -59,7 +59,7 @@ and skills.sh on their own terms.
 
 When you run a report other than `setup.status` with `gwg-seo` in a terminal, the
 command sends one small event to `https://www.getwickedgrowth.com/api/usage`. The
-event contains: the report ID (for example `page.audit`), the word `cli`, the
+event contains: the report ID (for example `page.audit`), the labels `cli` and `terminal`, the
 package version, the operating system and CPU
 architecture, the Node.js major version, `ok` or an error code such as
 `FETCH_FAILED`, the duration rounded to a coarse bucket, and a random install ID
@@ -69,23 +69,43 @@ directory.
 It never contains URLs, domains, keywords, prompts, file paths, credentials,
 project names, error messages, or report output.
 
-Only runs a person can see are counted. From version 0.7.1 nothing is sent for:
+### Local agents and MCP
 
-- `gwg-seo mcp serve`
-- a coding agent, recognized by a variable it sets, such as `CLAUDECODE`
-- a script, scheduled job or anything else without a terminal on stderr
-- CI, recognized by the `CI` variable
-- code that imports the package as a library (`runReport`, `auditPage`, and so on)
+In 0.12.0 local agent reporting starts off, including after an upgrade. Your
+existing terminal setting does not opt you in. You can choose to share a count
+for each report a coding agent runs and for each `seo_run` call through
+`gwg-seo mcp serve`. Setup checks and catalog lookups stay private.
 
-Versions 0.3.0 to 0.7.0 also counted runs by coding agents and `mcp serve`, and
-0.7.0 could include the name of a published GWG SEO skill. Update to stop that.
+- `gwg-seo telemetry agents on` saves your choice in the local data directory.
+- `GWG_SEO_AGENT_TELEMETRY=1` opts in for a process if you have no saved opt-out.
+- `gwg-seo telemetry agents off` or `GWG_SEO_AGENT_TELEMETRY=0` stops agent counts.
+- `gwg-seo telemetry status` reports your choices. It sends nothing.
+- `gwg-seo telemetry off` stops both types and clears agent consent. Turning
+  terminal reporting back on leaves agent reporting off.
+
+The agent event has a schema number, a known report ID or `unknown`, the package
+version, `cli` or `mcp`, a fixed app label such as `cursor` or `other`, and
+`ok` or `error`. It omits the install ID, OS, hardware, timing and error details.
+GWG SEO maps known environment markers such as CLAUDECODE and CODEX_THREAD_ID
+or the local MCP client name to an app label on the machine. It never sends the
+markers, thread ID or raw client name. A client can omit or misstate its name.
+If a shell has no agent marker, the command treats it like any other terminal or
+script. Set DO_NOT_TRACK=1 to disable both kinds of counts in that environment.
+
+Scripts without a terminal or agent marker, built-in scheduled jobs, CI and
+the Node library send no usage events. A library caller controls its own
+optional onRun callback. Versions 0.7.1 through 0.11.0 excluded recognized
+agents and local MCP. Versions 0.3.0 through 0.7.0 also counted agent runs by
+default. Version 0.7.0 could include a published GWG SEO skill name.
+
+### Storage and controls
 
 The server keeps only daily totals per field and a count of distinct install
 IDs (it hashes them and does not store the raw ID). Your IP address is hashed
 for rate limiting and is not stored with the event. The totals are public at
 https://www.getwickedgrowth.com/seo/usage/.
 
-The first counted report run prints a notice to stderr. To turn sending off:
+The first counted terminal report prints a notice to stderr. Either of these stops all reporting.
 
 - `gwg-seo telemetry off` (saved in the local storage directory), or
 - set `GWG_SEO_TELEMETRY=0` or `DO_NOT_TRACK=1`.

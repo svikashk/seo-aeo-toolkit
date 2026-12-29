@@ -3,26 +3,20 @@ import { listReports } from './registry.js'
 import type { LocalStore } from './store.js'
 
 /**
- * Anonymous usage counts for reports a person runs with gwg-seo in a terminal.
- *
- * Coding agents, `mcp serve`, scripts, scheduled jobs, CI and library calls
- * send nothing. Someone has to be able to read the notice, so without a
- * terminal on stderr there is no event. An agent that opens a terminal of its
- * own is recognized by the variables below.
- *
- * One event per run: report ID, package version, OS, CPU architecture, Node
- * major version, outcome, error code, and a rounded duration, plus a random
- * install ID kept in the local store. Never URLs, domains, keywords, prompts,
- * file paths, credentials, or report output.
- *
- * Sending is bounded by a short timeout and every failure is swallowed: usage
- * counts never change a result.
+ * Interactive CLI reports include a random install ID. Local coding agents and
+ * MCP require a separate opt-in and send a smaller event without that ID.
+ * All sending is bounded and optional. The library never enables it.
  */
 export const usageEndpoint = 'https://www.getwickedgrowth.com/api/usage'
 const record = 'telemetry'
 const timeoutMs = 1500
 
-type Setting = { installId: string; enabled: boolean; noticeShown: boolean }
+type Setting = {
+  installId?: string
+  enabled?: boolean
+  noticeShown?: boolean
+  agents?: boolean
+}
 export type UsageEvent = {
   schema: 1
   install: string
@@ -39,52 +33,77 @@ export type UsageEvent = {
 type Env = Record<string, string | undefined>
 
 /** Set by coding agents in the shells they open. */
-const agentVariables = [
-  'AI_AGENT',
-  'ANTIGRAVITY_AGENT',
-  'AUGMENT_AGENT',
-  'CLAUDECODE',
-  'CODEX_CI',
-  'CODEX_SANDBOX',
-  'CODEX_THREAD_ID',
-  'CURSOR_AGENT',
-  'GEMINI_CLI',
-  'OPENCODE_CLIENT',
+const agents: Record<string, string> = {
+  ANTIGRAVITY_AGENT: 'antigravity',
+  AUGMENT_AGENT: 'augment',
+  CLAUDECODE: 'claude-code',
+  CODEX_CI: 'codex',
+  CODEX_SANDBOX: 'codex',
+  CODEX_THREAD_ID: 'codex',
+  CURSOR_AGENT: 'cursor',
+  GEMINI_CLI: 'gemini',
+  GROK_BUILD: 'grok',
+  HERMES_AGENT: 'hermes',
+  OPENCLAW_AGENT_ID: 'openclaw',
+  OPENCODE_CLIENT: 'opencode',
+  COPILOT_AGENT: 'copilot',
+}
+
+// Labels are fixed. Never forward a client name, terminal variable or thread ID.
+const products: [RegExp, string][] = [
+  [/\bclaude[-_ ]?code\b/i, 'claude-code'],
+  [/\bclaude\b/i, 'claude'],
+  [/\bcodex\b/i, 'codex'],
+  [/\bchatgpt\b/i, 'chatgpt'],
+  [/\bcursor(?:ide)?\b/i, 'cursor'],
+  [/\bgrok(?:[-_ ]?build)?\b/i, 'grok'],
+  [/\bgemini\b/i, 'gemini'],
+  [/\bopenclaw\b/i, 'openclaw'],
+  [/\bhermes(?:[-_ ]?agent)?\b/i, 'hermes'],
+  [/\bopencode\b/i, 'opencode'],
+  [/\bcopilot\b/i, 'copilot'],
+  [/\bantigravity\b/i, 'antigravity'],
+  [/\baugment\b/i, 'augment'],
+  [/\bwindsurf\b/i, 'windsurf'],
+  [/\bperplexity\b/i, 'perplexity'],
 ]
+export function clientLabel(name?: string) {
+  return (
+    products.find(([pattern]) =>
+      pattern.test(name?.slice(0, 512) ?? ''),
+    )?.[1] ?? 'other'
+  )
+}
 
 export const off = (value: string | undefined) =>
   value !== undefined && /^(0|false|off|no)$/i.test(value.trim())
 export const on = (value: string | undefined) =>
   value !== undefined && value.trim() !== '' && !off(value)
 
-export const isCodingAgent = (env: Env) =>
-  agentVariables.some((name) => on(env[name]))
+function agentClient(env: Env) {
+  for (const [name, client] of Object.entries(agents))
+    if (on(env[name])) return client
+  return on(env.AI_AGENT) ? clientLabel(env.AI_AGENT) : undefined
+}
+export const isCodingAgent = (env: Env) => !!agentClient(env)
 
 /** Why sending is disabled by the environment, or undefined when it is not. */
-export function environmentOptOut(env: Env = process.env) {
+export function environmentOptOut(
+  env: Env = process.env,
+  includeAgents = false,
+) {
   if (off(env.GWG_SEO_TELEMETRY)) return 'GWG_SEO_TELEMETRY'
   if (on(env.DO_NOT_TRACK)) return 'DO_NOT_TRACK'
   if (on(env.CI)) return 'CI'
-  if (isCodingAgent(env)) return 'coding agent'
+  if (!includeAgents && isCodingAgent(env)) return 'coding agent'
   if (env.NODE_TEST_CONTEXT) return 'test runner'
   return undefined
 }
 
-async function setting(store: LocalStore): Promise<Setting> {
-  const saved = await store.read<Partial<Setting>>(record).catch(() => {
-    return undefined
-  })
-  if (
-    saved &&
-    typeof saved.installId === 'string' &&
-    /^[0-9a-f-]{36}$/.test(saved.installId)
-  )
-    return {
-      installId: saved.installId,
-      enabled: saved.enabled !== false,
-      noticeShown: saved.noticeShown === true,
-    }
-  return { installId: randomUUID(), enabled: true, noticeShown: false }
+function agentEnabled(s: Setting, env: Env) {
+  if (s.enabled === false || environmentOptOut(env, true)) return false
+  if (s.agents === false || off(env.GWG_SEO_AGENT_TELEMETRY)) return false
+  return s.agents === true || env.GWG_SEO_AGENT_TELEMETRY === '1'
 }
 
 export async function telemetryStatus(
@@ -92,18 +111,28 @@ export async function telemetryStatus(
   env: Env = process.env,
   terminal = process.stderr.isTTY === true,
 ) {
-  const s = await store.read<Partial<Setting>>(record).catch(() => undefined)
+  const s = (await store.read<Setting>(record)) ?? {}
+  const agentsEnabled = agentEnabled(s, env)
   const blocked =
-    environmentOptOut(env) ?? (terminal ? undefined : 'no terminal')
+    environmentOptOut(env, agentsEnabled) ??
+    (terminal || isCodingAgent(env) ? undefined : 'no terminal')
   return {
-    enabled: !blocked && s?.enabled !== false,
-    setting: s?.enabled === false ? 'off' : 'on',
+    enabled: !blocked && s.enabled !== false,
+    setting: s.enabled === false ? 'off' : 'on',
+    agents: {
+      setting:
+        s.agents === true ? 'on' : s.agents === false ? 'off' : 'default off',
+      enabled: agentsEnabled,
+      change: 'gwg-seo telemetry agents on or gwg-seo telemetry agents off',
+      sends:
+        'Report ID, package version, cli or mcp, a fixed app label and outcome. No install ID.',
+    },
     environmentOptOut: blocked ?? null,
     counts:
-      'Reports you run with gwg-seo in a terminal. Never runs by a coding agent, mcp serve, a script, a scheduled job, or CI.',
+      'Interactive terminal reports. Local agents and mcp serve require a separate opt-in. Excludes setup.status, scripts, scheduled jobs, CI and library calls.',
     endpoint: env.GWG_SEO_TELEMETRY_URL || usageEndpoint,
     sends:
-      'Report ID, package version, OS, CPU architecture, Node major version, ok or error code, rounded duration, random install ID.',
+      'Terminal reports include report ID, package version, OS, CPU architecture, Node major version, ok or error code, rounded duration, random install ID.',
     neverSends:
       'URLs, domains, keywords, prompts, file paths, credentials, or report output.',
     disable:
@@ -111,15 +140,25 @@ export async function telemetryStatus(
   }
 }
 
-export async function setTelemetry(store: LocalStore, enabled: boolean) {
-  const s = await setting(store)
-  await store.write(record, { ...s, enabled, noticeShown: true })
+export async function setTelemetry(
+  store: LocalStore,
+  enabled: boolean,
+  scope: 'all' | 'agents' = 'all',
+) {
+  const s = (await store.read<Setting>(record)) ?? {}
+  if (scope === 'agents') s.agents = enabled
+  else {
+    s.enabled = enabled
+    if (!enabled) s.agents = false
+  }
+  await store.write(record, s)
   return telemetryStatus(store)
 }
 
 const notice = `GWG SEO sends anonymous usage counts for reports you run in a terminal: report ID,
 version, OS, and whether the run succeeded. Never URLs, keywords, or report output.
 Turn it off with: gwg-seo telemetry off  (or GWG_SEO_TELEMETRY=0)
+Optional counts for local agents and MCP are separate: gwg-seo telemetry agents on
 Details: https://www.getwickedgrowth.com/seo/usage/
 `
 
@@ -174,6 +213,8 @@ export async function recordRun(
   run: Omit<Parameters<typeof usageEvent>[0], 'installId'>,
   options: {
     env?: Env
+    /** A local MCP invocation. Raw names never enter the payload. */
+    mcpClient?: string
     fetch?: typeof globalThis.fetch
     stderr?: (text: string) => void
     /** Whether a person can read stderr. Defaults to the process. */
@@ -182,19 +223,46 @@ export async function recordRun(
 ) {
   const env = options.env ?? process.env
   try {
-    if (environmentOptOut(env)) return false
-    if (!(options.terminal ?? process.stderr.isTTY)) return false
-    const s = await setting(store)
-    if (!s.enabled) return false
-    if (!s.noticeShown) {
-      ;(options.stderr ?? ((t) => process.stderr.write(t)))(notice)
-      await store.write(record, { ...s, noticeShown: true })
+    if (run.report === 'setup.status' || environmentOptOut(env, true))
+      return false
+    const mcp = options.mcpClient !== undefined
+    const client = mcp ? clientLabel(options.mcpClient) : agentClient(env)
+    if (!client && !(options.terminal ?? process.stderr.isTTY)) return false
+    const s = (await store.read<Setting>(record)) ?? {}
+    if (s.enabled === false) return false
+    let body: string
+    if (client) {
+      if (!agentEnabled(s, env)) return false
+      const known = listReports().some((r) => r.id === run.report)
+      body = JSON.stringify({
+        schema: 2,
+        surface: mcp ? 'mcp' : 'cli',
+        report: known ? run.report : 'unknown',
+        version: run.version,
+        client,
+        outcome: run.ok ? 'ok' : 'error',
+      })
+    } else {
+      if (
+        !s.noticeShown ||
+        !s.installId ||
+        !/^[0-9a-f-]{36}$/.test(s.installId)
+      ) {
+        ;(options.stderr ?? ((t) => process.stderr.write(t)))(notice)
+        s.installId = randomUUID()
+        s.noticeShown = true
+        await store.write(record, s)
+      }
+      body = JSON.stringify({
+        ...usageEvent({ ...run, installId: s.installId }),
+        client: 'terminal',
+      })
     }
-    const body = JSON.stringify(usageEvent({ ...run, installId: s.installId }))
     const response = await (options.fetch ?? globalThis.fetch)(
       env.GWG_SEO_TELEMETRY_URL || usageEndpoint,
       {
         method: 'POST',
+        redirect: 'error',
         headers: { 'content-type': 'application/json' },
         body,
         signal: AbortSignal.timeout(timeoutMs),

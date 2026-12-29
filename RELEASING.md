@@ -80,6 +80,11 @@ search.ai-features with optional breakdowns, weekly alerts and separate
 multimodal Search and Discover runs. Verification used simulated Google
 responses and fictional query groups. Live profile reads remain unverified.
 
+0.12.0 adds optional counts for reports run by a local coding agent or through
+the local MCP command. Existing installs and new installs both start with this
+option off. The agent event omits the install ID and machine details. I used a
+local HTTP receiver to check the CLI and MCP payloads and the saved opt-out.
+
 1. Review the replacement's implementation, evidence limits, license, README,
    privacy policy, and packed files. Run a live Google account and property smoke
    test if Google reports will be part of the release promise. Automated tests
